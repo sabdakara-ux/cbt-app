@@ -44,6 +44,13 @@ const CheckSquare = (p: any) => <IconBase {...p}><polyline points="9 11 12 14 22
 // ==========================================
 // 2. DATA TYPES & HELPERS
 // ==========================================
+type QuestionType =
+  | 'multiple_choice'
+  | 'complex_multiple_choice'
+  | 'matching'
+  | 'short_answer'
+  | 'essay';
+
 interface ClassItem {
   id: string;
   name: string;
@@ -88,7 +95,7 @@ interface QuestionItem {
   id: string;
   examId?: string | null;
   subjectId: string;
-  question_type: 'multiple_choice' | 'essay';
+  question_type: QuestionType;
   question_text: string;
   payload: any;
   answer_key: any;
@@ -137,6 +144,75 @@ interface AdminDashboardProps {
   onRefresh: () => Promise<void> | void;
   onBack: () => void;
 }
+
+// Helper: Label tampilan untuk 5 tipe soal
+const getQuestionTypeLabel = (type: string) => {
+  switch (type) {
+    case 'multiple_choice':
+      return 'Pilihan Ganda';
+    case 'complex_multiple_choice':
+      return 'PG Kompleks';
+    case 'matching':
+      return 'Menjodohkan';
+    case 'short_answer':
+      return 'Jawaban Singkat';
+    case 'essay':
+      return 'Esai / Uraian';
+    default:
+      return type.replace(/_/g, ' ');
+  }
+};
+
+// Helper: Evaluasi skor soal objektif (nilai 0 sampai 1)
+const evaluateObjectiveQuestion = (q: any, ans: any): number => {
+  if (ans === undefined || ans === null) return 0;
+
+  if (q.question_type === 'multiple_choice') {
+    return ans === q.answer_key?.correct ? 1 : 0;
+  }
+
+  if (q.question_type === 'complex_multiple_choice') {
+    const expected: string[] = Array.isArray(q.answer_key?.correct)
+      ? q.answer_key.correct
+      : [];
+    const given: string[] = Array.isArray(ans) ? ans : [];
+    if (expected.length === 0 || given.length !== expected.length) return 0;
+    const isMatch = expected.every((item) => given.includes(item));
+    return isMatch ? 1 : 0;
+  }
+
+  if (q.question_type === 'matching') {
+    const keyPairs: Record<string, string> = q.answer_key?.pairs || {};
+    const keys = Object.keys(keyPairs);
+    if (keys.length === 0 || typeof ans !== 'object') return 0;
+    let matched = 0;
+    keys.forEach((left) => {
+      if (ans[left] === keyPairs[left]) matched++;
+    });
+    return matched / keys.length;
+  }
+
+  if (q.question_type === 'short_answer') {
+    const expectedRaw = String(q.answer_key?.correct || '').trim().toLowerCase();
+    const givenRaw = String(ans || '').trim().toLowerCase();
+    if (!expectedRaw || !givenRaw) return 0;
+    return givenRaw === expectedRaw ? 1 : 0;
+  }
+
+  return 0;
+};
+
+// Helper: Cek apakah soal sudah dijawab oleh siswa
+const isQuestionAnswered = (q: any, val: any): boolean => {
+  if (val === undefined || val === null) return false;
+  if (q.question_type === 'complex_multiple_choice') {
+    return Array.isArray(val) && val.length > 0;
+  }
+  if (q.question_type === 'matching') {
+    return typeof val === 'object' && Object.values(val).some((v: any) => String(v || '').trim() !== '');
+  }
+  return String(val).trim() !== '';
+};
 
 const seededRandom = (seed: number) => {
   let t = seed += 0x6D2B79F5;
@@ -758,11 +834,13 @@ function ExamView({ session, onFinish }: any) {
       if (supabase) {
         const { data: qWithKeys } = await supabase.from('questions').select('id, question_type, answer_key').eq('subject_id', session.subjectId);
         if (qWithKeys) {
-          const pgQuestions = qWithKeys.filter((q: any) => q.question_type === 'multiple_choice');
-          if (pgQuestions.length > 0) {
-            let correct = 0;
-            pgQuestions.forEach((q: any) => { if (answers[q.id] === q.answer_key?.correct) correct++; });
-            score = Math.round((correct / pgQuestions.length) * 100);
+          const objectiveQuestions = qWithKeys.filter((q: any) => q.question_type !== 'essay');
+          if (objectiveQuestions.length > 0) {
+            let earned = 0;
+            objectiveQuestions.forEach((q: any) => {
+              earned += evaluateObjectiveQuestion(q, answers[q.id]);
+            });
+            score = Math.round((earned / objectiveQuestions.length) * 100);
           }
         }
         await supabase.from('exam_sessions').update({ answers, status: silent ? 'locked' : 'completed', score }).eq('id', session.sessionId);
@@ -883,7 +961,7 @@ function ExamView({ session, onFinish }: any) {
             <div className="bg-white rounded-3xl shadow-md p-6 md:p-10 max-w-4xl mx-auto border border-slate-200/60">
               <div className="mb-6 flex items-center justify-between border-b border-slate-100 pb-5">
                 <span className="font-extrabold text-lg bg-indigo-100 text-indigo-800 px-4 py-1.5 rounded-xl">Soal No. {currentIndex + 1}</span>
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider bg-slate-100 px-3 py-1.5 rounded-lg">{currentQ.question_type.replace('_', ' ')}</span>
+                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider bg-slate-100 px-3 py-1.5 rounded-lg">{getQuestionTypeLabel(currentQ.question_type)}</span>
               </div>
 
               <div className="prose max-w-none mb-8">
@@ -904,6 +982,85 @@ function ExamView({ session, onFinish }: any) {
                     ))}
                   </div>
                 )}
+
+                {currentQ.question_type === 'complex_multiple_choice' && (
+                  <div className="space-y-3">
+                    <p className="text-xs font-bold text-indigo-600 uppercase tracking-wide mb-2">Pilih satu atau lebih jawaban yang benar:</p>
+                    {(currentQ.payload?.options || []).map((opt: string, i: number) => {
+                      const selectedList: string[] = Array.isArray(answers[currentQ.id]) ? answers[currentQ.id] : [];
+                      const isChecked = selectedList.includes(opt);
+                      return (
+                        <label key={i} className={`flex items-center p-4 border-2 rounded-2xl cursor-pointer transition-all ${isChecked ? 'bg-indigo-50 border-indigo-500 shadow-sm' : 'border-slate-200 hover:bg-slate-50 hover:border-slate-300'}`}>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => {
+                              const nextList = isChecked
+                                ? selectedList.filter((item) => item !== opt)
+                                : [...selectedList, opt];
+                              handleAnswerChange(currentQ.id, nextList);
+                            }}
+                            className="w-5 h-5 text-indigo-600 rounded focus:ring-indigo-500"
+                          />
+                          <span className="ml-4 text-slate-700 font-medium text-lg">{opt}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {currentQ.question_type === 'matching' && (() => {
+                  const leftItems: string[] = currentQ.payload?.leftItems || (currentQ.payload?.pairs || []).map((p: any) => p.left);
+                  const rawRightItems: string[] = currentQ.payload?.rightItems || (currentQ.payload?.pairs || []).map((p: any) => p.right);
+                  const shuffledRightItems = shuffleArraySeeded(rawRightItems, `${session.nis}_${currentQ.id}`);
+                  const currentMap: Record<string, string> = typeof answers[currentQ.id] === 'object' && answers[currentQ.id] !== null ? answers[currentQ.id] : {};
+
+                  return (
+                    <div className="space-y-4">
+                      <p className="text-xs font-bold text-indigo-600 uppercase tracking-wide mb-2">Pasangkan setiap pernyataan di sebelah kiri dengan jawaban yang sesuai di sebelah kanan:</p>
+                      {leftItems.map((leftText: string, idx: number) => (
+                        <div key={idx} className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 border-2 border-slate-200 rounded-2xl bg-slate-50/50">
+                          <div className="flex-1 font-semibold text-slate-800 text-base">
+                            <span className="inline-block w-6 text-indigo-600 font-extrabold">{idx + 1}.</span> {leftText}
+                          </div>
+                          <div className="sm:w-1/2">
+                            <select
+                              className="w-full p-3 bg-white border-2 border-slate-200 rounded-xl font-medium text-slate-700 focus:border-indigo-500 outline-none transition"
+                              value={currentMap[leftText] || ''}
+                              onChange={(e) => {
+                                handleAnswerChange(currentQ.id, {
+                                  ...currentMap,
+                                  [leftText]: e.target.value
+                                });
+                              }}
+                            >
+                              <option value="">-- Pilih Pasangan --</option>
+                              {shuffledRightItems.map((rightText: string, rIdx: number) => (
+                                <option key={rIdx} value={rightText}>{rightText}</option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+
+                {currentQ.question_type === 'short_answer' && (
+                  <div>
+                    <label className="block text-xs font-bold text-indigo-600 uppercase tracking-wide mb-2">Ketikkan jawaban singkat Anda:</label>
+                    <input
+                      type="text"
+                      placeholder="Tuliskan jawaban singkat di sini..."
+                      autoComplete="off"
+                      spellCheck="false"
+                      className="w-full p-4 border-2 border-slate-200 rounded-2xl focus:border-indigo-500 focus:ring-4 focus:ring-indigo-50 text-lg font-medium outline-none transition shadow-sm"
+                      value={answers[currentQ.id] || ''}
+                      onChange={(e) => handleAnswerChange(currentQ.id, e.target.value)}
+                    />
+                  </div>
+                )}
+
                 {currentQ.question_type === 'essay' && (
                   <div>
                     <textarea placeholder="Tuliskan uraian jawaban Anda..." rows={8} autoComplete="off" spellCheck="false" className="w-full p-5 border-2 border-slate-200 rounded-2xl focus:border-indigo-500 focus:ring-4 focus:ring-indigo-50 text-lg font-medium outline-none transition shadow-sm resize-y" value={answers[currentQ.id] || ''} onChange={(e) => handleAnswerChange(currentQ.id, e.target.value)} />
@@ -928,7 +1085,7 @@ function ExamView({ session, onFinish }: any) {
           <div className="flex-1 overflow-y-auto pr-2 pb-4">
             <div className="grid grid-cols-5 md:grid-cols-4 gap-3">
               {questions.map((q, i) => {
-                const isAns = !!answers[q.id] && answers[q.id] !== '';
+                const isAns = isQuestionAnswered(q, answers[q.id]);
                 const isAct = i === currentIndex;
                 return (
                   <button key={q.id} onClick={() => setCurrentIndex(i)} className={`h-12 rounded-xl font-bold text-base transition-all border-2 ${isAct ? 'ring-4 ring-indigo-100 border-indigo-500 scale-110 z-10' : ''} ${isAns ? 'bg-indigo-600 text-white border-indigo-600' : !isAct ? 'bg-white text-slate-500 border-slate-200 hover:border-slate-300' : 'bg-white text-slate-800 border-indigo-500'}`}>
@@ -1003,7 +1160,20 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
   const [subjectForm, setSubjectForm] = useState({ id: '', code: '', name: '', grade: '', class_id: '' });
   const [teacherForm, setTeacherForm] = useState({ id: '', username: '', password: '', name: '', subjectIds: [] as string[] });
   const [examForm, setExamForm] = useState({ id: '', title: '', subjectId: '', token: '', duration: 90, date: '', start_time: '', end_time: '' });
-  const [questionForm, setQuestionForm] = useState({ id: '', question_type: 'multiple_choice' as 'multiple_choice' | 'essay', question_text: '', options: ['', '', '', '', ''], correct: '' });
+  const [questionForm, setQuestionForm] = useState({
+    id: '',
+    question_type: 'multiple_choice' as QuestionType,
+    question_text: '',
+    options: ['', '', '', '', ''],
+    correct: '',
+    correctMultiple: [] as string[],
+    pairs: [
+      { left: '', right: '' },
+      { left: '', right: '' },
+      { left: '', right: '' }
+    ],
+    shortAnswer: ''
+  });
 
   const visibleSubjects = currentUser.role === 'teacher' ? subjects.filter((s: any) => currentUser.subjectIds.includes(s.id)) : subjects;
   const visibleSubjectIds = visibleSubjects.map((s: any) => s.id);
@@ -1239,24 +1409,68 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
   const saveQuestion = async (e: any) => {
     e.preventDefault();
     if (!supabase || !selectedSubjectId) return;
-    setSaving(true);
 
     const cleanedOptions = questionForm.options.map((o) => o.trim()).filter(Boolean);
-    const payloadJson = questionForm.question_type === 'multiple_choice' ? { options: cleanedOptions } : {};
-    const answerKeyJson = questionForm.question_type === 'multiple_choice' ? { correct: questionForm.correct } : {};
+    let payloadJson: any = {};
+    let answerKeyJson: any = {};
+
+    if (questionForm.question_type === 'multiple_choice') {
+      payloadJson = { options: cleanedOptions };
+      answerKeyJson = { correct: questionForm.correct };
+    } else if (questionForm.question_type === 'complex_multiple_choice') {
+      const validCorrects = questionForm.correctMultiple.filter((c) => cleanedOptions.includes(c));
+      if (validCorrects.length === 0) {
+        setAdminAlert('Pilih minimal 1 kunci jawaban benar untuk soal Pilihan Ganda Kompleks.');
+        return;
+      }
+      payloadJson = { options: cleanedOptions };
+      answerKeyJson = { correct: validCorrects };
+    } else if (questionForm.question_type === 'matching') {
+      const cleanedPairs = questionForm.pairs
+        .map((p) => ({ left: p.left.trim(), right: p.right.trim() }))
+        .filter((p) => p.left && p.right);
+      if (cleanedPairs.length < 2) {
+        setAdminAlert('Minimal harus ada 2 pasangan untuk soal Menjodohkan.');
+        return;
+      }
+      const pairMap: Record<string, string> = {};
+      cleanedPairs.forEach((p) => {
+        pairMap[p.left] = p.right;
+      });
+      payloadJson = {
+        pairs: cleanedPairs,
+        leftItems: cleanedPairs.map((p) => p.left),
+        rightItems: cleanedPairs.map((p) => p.right)
+      };
+      answerKeyJson = { pairs: pairMap };
+    } else if (questionForm.question_type === 'short_answer') {
+      if (!questionForm.shortAnswer.trim()) {
+        setAdminAlert('Kunci jawaban singkat wajib diisi.');
+        return;
+      }
+      payloadJson = {};
+      answerKeyJson = { correct: questionForm.shortAnswer.trim() };
+    } else {
+      payloadJson = {};
+      answerKeyJson = {};
+    }
+
+    setSaving(true);
 
     const dbPayload = {
       subject_id: selectedSubjectId,
       question_type: questionForm.question_type,
       question_text: questionForm.question_text.trim(),
-      payload: payloadJson, answer_key: answerKeyJson, weight: questionForm.question_type === 'essay' ? 5 : 1,
+      payload: payloadJson,
+      answer_key: answerKeyJson,
+      weight: questionForm.question_type === 'essay' ? 5 : 1,
       order_num: questions.filter((q: any) => q.subjectId === selectedSubjectId).length + 1
     };
 
     if (questionForm.id) {
       const { error } = await supabase.from('questions').update(dbPayload).eq('id', questionForm.id);
       if (error) setAdminAlert(error.message);
-      else setQuestions(questions.map((q: any) => q.id === questionForm.id ? { ...q, question_type: dbPayload.question_type, question_text: dbPayload.question_text, payload: payloadJson, answer_key: answerKeyJson } : q));
+      else setQuestions(questions.map((q: any) => q.id === questionForm.id ? { ...q, question_type: dbPayload.question_type, question_text: dbPayload.question_text, payload: payloadJson, answer_key: answerKeyJson, weight: dbPayload.weight } : q));
     } else {
       const { data, error } = await supabase.from('questions').insert(dbPayload).select().single();
       if (error) setAdminAlert(error.message);
@@ -1484,13 +1698,13 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
   const getSessionGradingDetail = (sess: ExamSessionItem) => {
     const exam = exams.find((e: ExamItem) => e.id === sess.examId);
     const examQuestions = questions.filter((q: QuestionItem) => q.subjectId === exam?.subjectId);
-    const pgQuestions = examQuestions.filter((q: QuestionItem) => q.question_type === 'multiple_choice');
+    const pgQuestions = examQuestions.filter((q: QuestionItem) => q.question_type !== 'essay');
     const essayQuestions = examQuestions.filter((q: QuestionItem) => q.question_type === 'essay');
     const essayScoresMap: Record<string, any> = sess.answers?.__essay_scores || {};
 
     let pgCorrectCount = 0;
     pgQuestions.forEach((q: QuestionItem) => {
-      if (sess.answers?.[q.id] === q.answer_key?.correct) pgCorrectCount++;
+      pgCorrectCount += evaluateObjectiveQuestion(q, sess.answers?.[q.id]);
     });
     const pgScore = pgQuestions.length > 0 ? Math.round((pgCorrectCount / pgQuestions.length) * 100) : null;
 
@@ -1518,8 +1732,8 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
     examQuestions.forEach((q: QuestionItem) => {
       const w = Number(q.weight) || (q.question_type === 'essay' ? 5 : 1);
       totalWeight += w;
-      if (q.question_type === 'multiple_choice') {
-        if (sess.answers?.[q.id] === q.answer_key?.correct) earnedWeight += w;
+      if (q.question_type !== 'essay') {
+        earnedWeight += evaluateObjectiveQuestion(q, sess.answers?.[q.id]) * w;
       } else {
         const sVal = Number(essayScoresMap[q.id] || 0);
         earnedWeight += (Math.min(100, Math.max(0, sVal)) / 100) * w;
@@ -1533,7 +1747,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
       exam,
       pgQuestions,
       essayQuestions,
-      pgCorrectCount,
+      pgCorrectCount: Math.round(pgCorrectCount * 10) / 10,
       pgScore,
       gradedEssayCount,
       essayAvgScore,
@@ -1580,7 +1794,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
     pgQuestions.forEach((q: QuestionItem) => {
       const w = Number(q.weight) || 1;
       totalWeight += w;
-      if (gradingSession.answers?.[q.id] === q.answer_key?.correct) earnedWeight += w;
+      earnedWeight += evaluateObjectiveQuestion(q, gradingSession.answers?.[q.id]) * w;
     });
     essayQuestions.forEach((q: QuestionItem) => {
       const w = Number(q.weight) || 5;
@@ -1705,7 +1919,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                 <th style="background-color:#059669;color:#ffffff;font-weight:bold;border:1px solid #cbd5e1;padding:8px;width:110px;">NIS</th>
                 <th style="background-color:#059669;color:#ffffff;font-weight:bold;border:1px solid #cbd5e1;padding:8px;text-align:left;">Nama Siswa</th>
                 <th style="background-color:#059669;color:#ffffff;font-weight:bold;border:1px solid #cbd5e1;padding:8px;width:100px;">Kelas</th>
-                <th style="background-color:#059669;color:#ffffff;font-weight:bold;border:1px solid #cbd5e1;padding:8px;width:90px;">Skor PG</th>
+                <th style="background-color:#059669;color:#ffffff;font-weight:bold;border:1px solid #cbd5e1;padding:8px;width:90px;">Skor Otomatis</th>
                 <th style="background-color:#059669;color:#ffffff;font-weight:bold;border:1px solid #cbd5e1;padding:8px;width:90px;">Skor Esai</th>
                 <th style="background-color:#065f46;color:#ffffff;font-weight:bold;border:1px solid #cbd5e1;padding:8px;width:95px;">Nilai Akhir</th>
                 <th style="background-color:#065f46;color:#ffffff;font-weight:bold;border:1px solid #cbd5e1;padding:8px;width:120px;">Status Input</th>
@@ -2096,7 +2310,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                     {filteredBankSubjects.map((sub: any) => {
                       const subQuestions = questions.filter((q: any) => q.subjectId === sub.id);
-                      const pgCount = subQuestions.filter((q: any) => q.question_type === 'multiple_choice').length;
+                      const objectiveCount = subQuestions.filter((q: any) => q.question_type !== 'essay').length;
                       const essayCount = subQuestions.filter((q: any) => q.question_type === 'essay').length;
                       const subClass = classes.find((c: any) => c.id === sub.class_id);
 
@@ -2169,7 +2383,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                               </span>
                               {subQuestions.length > 0 && (
                                 <span className="text-xs text-slate-400 font-semibold ml-2">
-                                  ({pgCount} PG • {essayCount} Esai)
+                                  ({objectiveCount} Objektif • {essayCount} Esai)
                                 </span>
                               )}
                             </div>
@@ -2238,7 +2452,20 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                       </label>
                       <button
                         onClick={() => {
-                          setQuestionForm({ id: '', question_type: 'multiple_choice', question_text: '', options: ['', '', '', '', ''], correct: '' });
+                          setQuestionForm({
+                            id: '',
+                            question_type: 'multiple_choice',
+                            question_text: '',
+                            options: ['', '', '', '', ''],
+                            correct: '',
+                            correctMultiple: [],
+                            pairs: [
+                              { left: '', right: '' },
+                              { left: '', right: '' },
+                              { left: '', right: '' }
+                            ],
+                            shortAnswer: ''
+                          });
                           setQuestionModalOpen(true);
                         }}
                         className="text-sm px-4 py-2 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 transition flex items-center shadow-sm"
@@ -2272,10 +2499,21 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                               {q.question_type === 'multiple_choice' && q.answer_key?.correct && (
                                 <span className="text-xs text-emerald-600 font-bold mt-1 inline-block">Kunci: {q.answer_key.correct}</span>
                               )}
+                              {q.question_type === 'complex_multiple_choice' && Array.isArray(q.answer_key?.correct) && q.answer_key.correct.length > 0 && (
+                                <span className="text-xs text-emerald-600 font-bold mt-1 inline-block">Kunci: {q.answer_key.correct.join(', ')}</span>
+                              )}
+                              {q.question_type === 'matching' && q.answer_key?.pairs && (
+                                <span className="text-xs text-emerald-600 font-bold mt-1 inline-block">
+                                  Pasangan: {Object.entries(q.answer_key.pairs).map(([l, r]) => `${l} → ${r}`).join(' | ')}
+                                </span>
+                              )}
+                              {q.question_type === 'short_answer' && q.answer_key?.correct && (
+                                <span className="text-xs text-emerald-600 font-bold mt-1 inline-block">Kunci: {q.answer_key.correct}</span>
+                              )}
                             </td>
                             <td className="px-6 py-4">
-                              <span className="bg-slate-100 text-slate-600 px-2 py-1 rounded-md text-xs font-bold uppercase">
-                                {q.question_type.replace('_', ' ')}
+                              <span className="bg-slate-100 text-slate-600 px-2 py-1 rounded-md text-xs font-bold uppercase whitespace-nowrap">
+                                {getQuestionTypeLabel(q.question_type)}
                               </span>
                             </td>
                             <td className="px-6 py-4 text-center">
@@ -2283,12 +2521,26 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                                 <button
                                   onClick={() => {
                                     const opts = q.payload?.options || [];
+                                    const existingPairs =
+                                      Array.isArray(q.payload?.pairs) && q.payload.pairs.length > 0
+                                        ? q.payload.pairs
+                                        : q.answer_key?.pairs
+                                        ? Object.entries(q.answer_key.pairs).map(([left, right]) => ({ left, right: String(right) }))
+                                        : [
+                                            { left: '', right: '' },
+                                            { left: '', right: '' },
+                                            { left: '', right: '' }
+                                          ];
+
                                     setQuestionForm({
                                       id: q.id,
                                       question_type: q.question_type,
                                       question_text: q.question_text,
                                       options: [opts[0] || '', opts[1] || '', opts[2] || '', opts[3] || '', opts[4] || ''],
-                                      correct: q.answer_key?.correct || ''
+                                      correct: q.question_type === 'multiple_choice' ? (q.answer_key?.correct || '') : '',
+                                      correctMultiple: q.question_type === 'complex_multiple_choice' && Array.isArray(q.answer_key?.correct) ? q.answer_key.correct : [],
+                                      pairs: existingPairs,
+                                      shortAnswer: q.question_type === 'short_answer' ? (q.answer_key?.correct || '') : ''
                                     });
                                     setQuestionModalOpen(true);
                                   }}
@@ -2477,7 +2729,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
             <div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
               <table className="w-full text-left text-sm text-slate-600">
                 <thead className="bg-slate-50 border-b border-slate-200">
-                  <tr><th className="px-6 py-4 font-bold">Peserta</th><th className="px-6 py-4 font-bold">Ujian</th><th className="px-6 py-4 font-bold text-center">Status</th><th className="px-6 py-4 font-bold text-center">Nilai PG</th><th className="px-6 py-4 font-bold text-center">Aksi</th></tr>
+                  <tr><th className="px-6 py-4 font-bold">Peserta</th><th className="px-6 py-4 font-bold">Ujian</th><th className="px-6 py-4 font-bold text-center">Status</th><th className="px-6 py-4 font-bold text-center">Nilai</th><th className="px-6 py-4 font-bold text-center">Aksi</th></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {examSessions.filter((s: any) => visibleExamIds.includes(s.examId)).length === 0 ? (
@@ -2667,7 +2919,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                       <tr>
                         <th className="px-6 py-4 font-bold w-12">No</th>
                         <th className="px-6 py-4 font-bold">Peserta</th>
-                        <th className="px-6 py-4 font-bold text-center">Skor PG</th>
+                        <th className="px-6 py-4 font-bold text-center">Skor Otomatis</th>
                         <th className="px-6 py-4 font-bold text-center">Koreksi Esai</th>
                         <th className="px-6 py-4 font-bold text-center">Nilai Akhir</th>
                         <th className="px-6 py-4 font-bold text-center">Status Input</th>
@@ -2696,11 +2948,11 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                                 <div>
                                   <span className="font-extrabold text-slate-800">{detail.pgScore}</span>
                                   <div className="text-[11px] text-slate-400">
-                                    ({detail.pgCorrectCount}/{detail.pgQuestions.length} benar)
+                                    ({detail.pgCorrectCount}/{detail.pgQuestions.length} poin)
                                   </div>
                                 </div>
                               ) : (
-                                <span className="text-slate-400 text-xs font-semibold">Tidak ada PG</span>
+                                <span className="text-slate-400 text-xs font-semibold">Tidak ada soal objektif</span>
                               )}
                             </td>
                             <td className="px-6 py-4 text-center">
@@ -3048,15 +3300,19 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
         <Modal title={`${questionForm.id ? 'Edit' : 'Tambah'} Soal`} isOpen={isQuestionModalOpen} onClose={() => setQuestionModalOpen(false)}>
           <form onSubmit={saveQuestion} className="space-y-4">
             <div><label className="block text-xs font-bold text-slate-700 mb-1">Tipe Soal</label>
-              <select className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none font-semibold" value={questionForm.question_type} onChange={(e) => setQuestionForm({ ...questionForm, question_type: e.target.value as 'multiple_choice' | 'essay' })}>
+              <select className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none font-semibold" value={questionForm.question_type} onChange={(e) => setQuestionForm({ ...questionForm, question_type: e.target.value as QuestionType })}>
                 <option value="multiple_choice">Pilihan Ganda</option>
-                <option value="essay">Esai / Uraian (atau Soal Import Word)</option>
+                <option value="complex_multiple_choice">Pilihan Ganda Kompleks</option>
+                <option value="matching">Menjodohkan</option>
+                <option value="short_answer">Jawaban Singkat</option>
+                <option value="essay">Esai / Uraian</option>
               </select>
             </div>
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">Pertanyaan / Teks Soal</label>
               <textarea required rows={4} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none" value={questionForm.question_text} onChange={(e) => setQuestionForm({ ...questionForm, question_text: e.target.value })} placeholder="Tuliskan soal di sini (Mendukung HTML untuk file dari word)..." />
             </div>
+
             {questionForm.question_type === 'multiple_choice' && (
               <div className="space-y-2.5">
                 <label className="block text-xs font-bold text-slate-700">Pilihan Jawaban & Kunci Jawaban Benar</label>
@@ -3073,6 +3329,122 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                 <p className="text-[11px] text-slate-500">Klik lingkaran di sebelah kiri opsi untuk memilih kunci jawaban yang benar.</p>
               </div>
             )}
+
+            {questionForm.question_type === 'complex_multiple_choice' && (
+              <div className="space-y-2.5">
+                <label className="block text-xs font-bold text-slate-700">Pilihan Jawaban & Centang Semua Jawaban Benar</label>
+                {['A', 'B', 'C', 'D', 'E'].map((label, idx) => {
+                  const optVal = questionForm.options[idx] || '';
+                  const isChecked = optVal !== '' && questionForm.correctMultiple.includes(optVal);
+                  return (
+                    <div key={label} className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        disabled={!optVal.trim()}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setQuestionForm({ ...questionForm, correctMultiple: [...questionForm.correctMultiple, optVal] });
+                          } else {
+                            setQuestionForm({ ...questionForm, correctMultiple: questionForm.correctMultiple.filter((c) => c !== optVal) });
+                          }
+                        }}
+                        title="Centang jika opsi ini termasuk jawaban benar"
+                        className="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500 shrink-0"
+                      />
+                      <span className="font-bold text-xs text-slate-500 w-5">{label}.</span>
+                      <input
+                        required={idx < 4}
+                        className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500"
+                        value={optVal}
+                        onChange={(e) => {
+                          const updated = [...questionForm.options];
+                          const oldVal = updated[idx];
+                          updated[idx] = e.target.value;
+                          const updatedCorrect = questionForm.correctMultiple.map((c) => (c === oldVal ? e.target.value : c)).filter(Boolean);
+                          setQuestionForm({ ...questionForm, options: updated, correctMultiple: updatedCorrect });
+                        }}
+                        placeholder={`Opsi ${label}`}
+                      />
+                    </div>
+                  );
+                })}
+                <p className="text-[11px] text-slate-500">Centang kotak di sebelah kiri pada semua opsi yang benar (bisa lebih dari satu).</p>
+              </div>
+            )}
+
+            {questionForm.question_type === 'matching' && (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-bold text-slate-700">Daftar Pasangan (Pernyataan Kiri & Jawaban Kanan)</label>
+                  <button
+                    type="button"
+                    onClick={() => setQuestionForm({ ...questionForm, pairs: [...questionForm.pairs, { left: '', right: '' }] })}
+                    className="text-xs font-bold text-indigo-600 hover:text-indigo-800"
+                  >
+                    + Tambah Baris
+                  </button>
+                </div>
+                {questionForm.pairs.map((pair, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <span className="font-bold text-xs text-slate-500 w-5">{idx + 1}.</span>
+                    <input
+                      required={idx < 2}
+                      className="flex-1 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500"
+                      value={pair.left}
+                      onChange={(e) => {
+                        const updated = [...questionForm.pairs];
+                        updated[idx] = { ...updated[idx], left: e.target.value };
+                        setQuestionForm({ ...questionForm, pairs: updated });
+                      }}
+                      placeholder={`Pernyataan ${idx + 1}`}
+                    />
+                    <span className="text-slate-400 font-bold">→</span>
+                    <input
+                      required={idx < 2}
+                      className="flex-1 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500"
+                      value={pair.right}
+                      onChange={(e) => {
+                        const updated = [...questionForm.pairs];
+                        updated[idx] = { ...updated[idx], right: e.target.value };
+                        setQuestionForm({ ...questionForm, pairs: updated });
+                      }}
+                      placeholder={`Pasangan ${idx + 1}`}
+                    />
+                    {questionForm.pairs.length > 2 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const updated = questionForm.pairs.filter((_, pIdx) => pIdx !== idx);
+                          setQuestionForm({ ...questionForm, pairs: updated });
+                        }}
+                        className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg"
+                        title="Hapus baris"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+                <p className="text-[11px] text-slate-500">Saat ujian berlangsung, pilihan sebelah kanan akan diacak otomatis oleh sistem.</p>
+              </div>
+            )}
+
+            {questionForm.question_type === 'short_answer' && (
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Kunci Jawaban Singkat</label>
+                <input
+                  required
+                  type="text"
+                  className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500 font-semibold"
+                  value={questionForm.shortAnswer}
+                  onChange={(e) => setQuestionForm({ ...questionForm, shortAnswer: e.target.value })}
+                  placeholder="Masukkan kunci jawaban singkat yang benar..."
+                />
+                <p className="text-[11px] text-slate-500 mt-1">Penilaian otomatis tidak membedakan huruf besar dan huruf kecil.</p>
+              </div>
+            )}
+
             <button type="submit" disabled={saving} className="w-full py-3 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 disabled:opacity-60">{saving ? 'Menyimpan...' : 'Simpan Soal'}</button>
           </form>
         </Modal>
@@ -3091,7 +3463,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
             detail.pgQuestions.forEach((q) => {
               const w = Number(q.weight) || 1;
               previewTotalWeight += w;
-              if (gradingSession.answers?.[q.id] === q.answer_key?.correct) previewEarnedWeight += w;
+              previewEarnedWeight += evaluateObjectiveQuestion(q, gradingSession.answers?.[q.id]) * w;
             });
             detail.essayQuestions.forEach((q) => {
               const w = Number(q.weight) || 5;
@@ -3120,17 +3492,17 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                   </div>
                 </div>
 
-                {/* Ringkasan Nilai Pilihan Ganda */}
+                {/* Ringkasan Nilai Soal Otomatis */}
                 {detail.pgQuestions.length > 0 && (
                   <div className="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-100 flex items-center justify-between">
                     <div>
-                      <p className="text-xs font-extrabold text-indigo-900 uppercase">Pilihan Ganda (Otomatis)</p>
+                      <p className="text-xs font-extrabold text-indigo-900 uppercase">Soal Otomatis (PG / PGK / Menjodohkan / Isian)</p>
                       <p className="text-xs text-slate-600 mt-0.5">
-                        Benar <strong>{detail.pgCorrectCount}</strong> dari <strong>{detail.pgQuestions.length}</strong> soal
+                        Poin benar <strong>{detail.pgCorrectCount}</strong> dari <strong>{detail.pgQuestions.length}</strong> soal
                       </p>
                     </div>
                     <span className="px-3 py-1.5 rounded-xl bg-white border border-indigo-200 font-extrabold text-indigo-700 text-sm">
-                      Skor PG: {detail.pgScore}
+                      Skor: {detail.pgScore}
                     </span>
                   </div>
                 )}
@@ -3138,7 +3510,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                 {/* Daftar Soal Esai untuk Dikoreksi */}
                 {detail.essayQuestions.length === 0 ? (
                   <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-medium">
-                    Paket ujian ini hanya terdiri dari soal Pilihan Ganda. Nilai telah otomatis terhitung 100%.
+                    Paket ujian ini hanya terdiri dari soal penilaian otomatis. Nilai telah otomatis terhitung 100%.
                   </div>
                 ) : (
                   <div className="space-y-4">
