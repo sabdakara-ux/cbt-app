@@ -163,6 +163,66 @@ const getQuestionTypeLabel = (type: string) => {
   }
 };
 
+// Helper: Membaca item kiri & kanan untuk soal Menjodohkan (kompatibel dengan format prompts/matches & leftItems/rightItems)
+const extractMatchingItems = (payload: any): { leftItems: string[]; rightItems: string[] } => {
+  const leftItems: string[] = Array.isArray(payload?.prompts)
+    ? payload.prompts
+    : Array.isArray(payload?.leftItems)
+    ? payload.leftItems
+    : Array.isArray(payload?.pairs)
+    ? payload.pairs.map((p: any) => String(p?.prompt ?? p?.left ?? ''))
+    : [];
+
+  let rightItems: string[] = [];
+  const rightCandidates = ['matches', 'answers', 'options', 'targets', 'rightItems', 'choices', 'responses'];
+  for (const key of rightCandidates) {
+    if (Array.isArray(payload?.[key])) {
+      rightItems = payload[key].map((v: any) => String(v ?? ''));
+      break;
+    }
+  }
+
+  if (rightItems.length === 0 && payload && typeof payload === 'object') {
+    for (const [k, v] of Object.entries(payload)) {
+      if (!['prompts', 'leftItems', 'pairs'].includes(k) && Array.isArray(v)) {
+        rightItems = (v as any[]).map((item) => String(item ?? ''));
+        break;
+      }
+    }
+  }
+
+  if (rightItems.length === 0 && Array.isArray(payload?.pairs)) {
+    rightItems = payload.pairs.map((p: any) => String(p?.match ?? p?.answer ?? p?.target ?? p?.right ?? ''));
+  }
+
+  return { leftItems, rightItems };
+};
+
+// Helper: Membaca kunci jawaban soal Menjodohkan (kompatibel dengan format array [{prompt, match}] maupun object {kiri: kanan})
+const extractMatchingAnswerMap = (answerKey: any): Record<string, string> => {
+  const map: Record<string, string> = {};
+  if (!answerKey) return map;
+
+  if (Array.isArray(answerKey.pairs)) {
+    answerKey.pairs.forEach((item: any) => {
+      if (!item || typeof item !== 'object') return;
+      const left = item.prompt ?? item.left ?? item.question ?? '';
+      let right = item.match ?? item.answer ?? item.target ?? item.right ?? item.response ?? '';
+      if (!right) {
+        const otherKey = Object.keys(item).find((k) => !['prompt', 'left', 'question'].includes(k));
+        if (otherKey) right = String(item[otherKey] ?? '');
+      }
+      if (left) map[String(left)] = String(right);
+    });
+  } else if (answerKey.pairs && typeof answerKey.pairs === 'object') {
+    Object.entries(answerKey.pairs).forEach(([k, v]) => {
+      map[String(k)] = String(v ?? '');
+    });
+  }
+
+  return map;
+};
+
 // Helper: Evaluasi skor soal objektif (nilai 0 sampai 1)
 const evaluateObjectiveQuestion = (q: any, ans: any): number => {
   if (ans === undefined || ans === null) return 0;
@@ -182,7 +242,7 @@ const evaluateObjectiveQuestion = (q: any, ans: any): number => {
   }
 
   if (q.question_type === 'matching') {
-    const keyPairs: Record<string, string> = q.answer_key?.pairs || {};
+    const keyPairs = extractMatchingAnswerMap(q.answer_key);
     const keys = Object.keys(keyPairs);
     if (keys.length === 0 || typeof ans !== 'object') return 0;
     let matched = 0;
@@ -565,11 +625,6 @@ function LoginView({ exams, subjects, students, teachers, onStudentLogin, onAdmi
               })
             : 'Hari ini';
 
-          if (examData.date && currentDateStr < examData.exam_date) {
-            setError(`Ujian belum dimulai! Jadwal ujian pada ${formattedDate}, pukul ${startStr} - ${endStr}.`);
-            setLoading(false);
-            return;
-          }
           if (examData.exam_date && currentDateStr < examData.exam_date) {
             setError(`Ujian belum dimulai! Jadwal ujian pada ${formattedDate}, pukul ${startStr} - ${endStr}.`);
             setLoading(false);
@@ -1010,8 +1065,7 @@ function ExamView({ session, onFinish }: any) {
                 )}
 
                 {currentQ.question_type === 'matching' && (() => {
-                  const leftItems: string[] = currentQ.payload?.leftItems || (currentQ.payload?.pairs || []).map((p: any) => p.left);
-                  const rawRightItems: string[] = currentQ.payload?.rightItems || (currentQ.payload?.pairs || []).map((p: any) => p.right);
+                  const { leftItems, rightItems: rawRightItems } = extractMatchingItems(currentQ.payload);
                   const shuffledRightItems = shuffleArraySeeded(rawRightItems, `${session.nis}_${currentQ.id}`);
                   const currentMap: Record<string, string> = typeof answers[currentQ.id] === 'object' && answers[currentQ.id] !== null ? answers[currentQ.id] : {};
 
@@ -1433,16 +1487,14 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
         setAdminAlert('Minimal harus ada 2 pasangan untuk soal Menjodohkan.');
         return;
       }
-      const pairMap: Record<string, string> = {};
-      cleanedPairs.forEach((p) => {
-        pairMap[p.left] = p.right;
-      });
+      // Simpan dengan struktur yang kompatibel dengan format prompts/matches & array pairs di Supabase
       payloadJson = {
-        pairs: cleanedPairs,
-        leftItems: cleanedPairs.map((p) => p.left),
-        rightItems: cleanedPairs.map((p) => p.right)
+        prompts: cleanedPairs.map((p) => p.left),
+        matches: cleanedPairs.map((p) => p.right)
       };
-      answerKeyJson = { pairs: pairMap };
+      answerKeyJson = {
+        pairs: cleanedPairs.map((p) => ({ prompt: p.left, match: p.right }))
+      };
     } else if (questionForm.question_type === 'short_answer') {
       if (!questionForm.shortAnswer.trim()) {
         setAdminAlert('Kunci jawaban singkat wajib diisi.');
@@ -2491,73 +2543,85 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                           </td>
                         </tr>
                       ) : (
-                        filteredQuestions.map((q: any, idx: number) => (
-                          <tr key={q.id} className="hover:bg-slate-50 transition">
-                            <td className="px-6 py-4 font-semibold">{idx + 1}</td>
-                            <td className="px-6 py-4">
-                              <div className="line-clamp-2 font-medium text-slate-800" dangerouslySetInnerHTML={{ __html: q.question_text }}></div>
-                              {q.question_type === 'multiple_choice' && q.answer_key?.correct && (
-                                <span className="text-xs text-emerald-600 font-bold mt-1 inline-block">Kunci: {q.answer_key.correct}</span>
-                              )}
-                              {q.question_type === 'complex_multiple_choice' && Array.isArray(q.answer_key?.correct) && q.answer_key.correct.length > 0 && (
-                                <span className="text-xs text-emerald-600 font-bold mt-1 inline-block">Kunci: {q.answer_key.correct.join(', ')}</span>
-                              )}
-                              {q.question_type === 'matching' && q.answer_key?.pairs && (
-                                <span className="text-xs text-emerald-600 font-bold mt-1 inline-block">
-                                  Pasangan: {Object.entries(q.answer_key.pairs).map(([l, r]) => `${l} → ${r}`).join(' | ')}
+                        filteredQuestions.map((q: any, idx: number) => {
+                          const matchingKeyMap = q.question_type === 'matching' ? extractMatchingAnswerMap(q.answer_key) : {};
+                          const matchingEntries = Object.entries(matchingKeyMap);
+                          return (
+                            <tr key={q.id} className="hover:bg-slate-50 transition">
+                              <td className="px-6 py-4 font-semibold">{idx + 1}</td>
+                              <td className="px-6 py-4">
+                                <div className="line-clamp-2 font-medium text-slate-800" dangerouslySetInnerHTML={{ __html: q.question_text }}></div>
+                                {q.question_type === 'multiple_choice' && q.answer_key?.correct && (
+                                  <span className="text-xs text-emerald-600 font-bold mt-1 inline-block">Kunci: {q.answer_key.correct}</span>
+                                )}
+                                {q.question_type === 'complex_multiple_choice' && Array.isArray(q.answer_key?.correct) && q.answer_key.correct.length > 0 && (
+                                  <span className="text-xs text-emerald-600 font-bold mt-1 inline-block">Kunci: {q.answer_key.correct.join(', ')}</span>
+                                )}
+                                {q.question_type === 'matching' && matchingEntries.length > 0 && (
+                                  <span className="text-xs text-emerald-600 font-bold mt-1 inline-block">
+                                    Pasangan: {matchingEntries.map(([l, r]) => `${l} → ${r}`).join(' | ')}
+                                  </span>
+                                )}
+                                {q.question_type === 'short_answer' && q.answer_key?.correct && (
+                                  <span className="text-xs text-emerald-600 font-bold mt-1 inline-block">Kunci: {q.answer_key.correct}</span>
+                                )}
+                              </td>
+                              <td className="px-6 py-4">
+                                <span className="bg-slate-100 text-slate-600 px-2 py-1 rounded-md text-xs font-bold uppercase whitespace-nowrap">
+                                  {getQuestionTypeLabel(q.question_type)}
                                 </span>
-                              )}
-                              {q.question_type === 'short_answer' && q.answer_key?.correct && (
-                                <span className="text-xs text-emerald-600 font-bold mt-1 inline-block">Kunci: {q.answer_key.correct}</span>
-                              )}
-                            </td>
-                            <td className="px-6 py-4">
-                              <span className="bg-slate-100 text-slate-600 px-2 py-1 rounded-md text-xs font-bold uppercase whitespace-nowrap">
-                                {getQuestionTypeLabel(q.question_type)}
-                              </span>
-                            </td>
-                            <td className="px-6 py-4 text-center">
-                              <div className="flex gap-1 justify-center">
-                                <button
-                                  onClick={() => {
-                                    const opts = q.payload?.options || [];
-                                    const existingPairs =
-                                      Array.isArray(q.payload?.pairs) && q.payload.pairs.length > 0
-                                        ? q.payload.pairs
-                                        : q.answer_key?.pairs
-                                        ? Object.entries(q.answer_key.pairs).map(([left, right]) => ({ left, right: String(right) }))
-                                        : [
-                                            { left: '', right: '' },
-                                            { left: '', right: '' },
-                                            { left: '', right: '' }
-                                          ];
+                              </td>
+                              <td className="px-6 py-4 text-center">
+                                <div className="flex gap-1 justify-center">
+                                  <button
+                                    onClick={() => {
+                                      const opts = q.payload?.options || [];
+                                      let existingPairs: { left: string; right: string }[] = [
+                                        { left: '', right: '' },
+                                        { left: '', right: '' },
+                                        { left: '', right: '' }
+                                      ];
 
-                                    setQuestionForm({
-                                      id: q.id,
-                                      question_type: q.question_type,
-                                      question_text: q.question_text,
-                                      options: [opts[0] || '', opts[1] || '', opts[2] || '', opts[3] || '', opts[4] || ''],
-                                      correct: q.question_type === 'multiple_choice' ? (q.answer_key?.correct || '') : '',
-                                      correctMultiple: q.question_type === 'complex_multiple_choice' && Array.isArray(q.answer_key?.correct) ? q.answer_key.correct : [],
-                                      pairs: existingPairs,
-                                      shortAnswer: q.question_type === 'short_answer' ? (q.answer_key?.correct || '') : ''
-                                    });
-                                    setQuestionModalOpen(true);
-                                  }}
-                                  className="p-1.5 text-amber-500 hover:bg-amber-50 rounded-lg"
-                                >
-                                  <Edit size={16} />
-                                </button>
-                                <button
-                                  onClick={() => deleteFromSupabase('questions', setQuestions, questions, 'id', q.id)}
-                                  className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg"
-                                >
-                                  <Trash2 size={16} />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))
+                                      if (q.question_type === 'matching') {
+                                        const ansMap = extractMatchingAnswerMap(q.answer_key);
+                                        const ansEntries = Object.entries(ansMap);
+                                        if (ansEntries.length > 0) {
+                                          existingPairs = ansEntries.map(([left, right]) => ({ left, right }));
+                                        } else {
+                                          const { leftItems, rightItems } = extractMatchingItems(q.payload);
+                                          if (leftItems.length > 0) {
+                                            existingPairs = leftItems.map((left, i) => ({ left, right: rightItems[i] || '' }));
+                                          }
+                                        }
+                                      }
+
+                                      setQuestionForm({
+                                        id: q.id,
+                                        question_type: q.question_type,
+                                        question_text: q.question_text,
+                                        options: [opts[0] || '', opts[1] || '', opts[2] || '', opts[3] || '', opts[4] || ''],
+                                        correct: q.question_type === 'multiple_choice' ? (q.answer_key?.correct || '') : '',
+                                        correctMultiple: q.question_type === 'complex_multiple_choice' && Array.isArray(q.answer_key?.correct) ? q.answer_key.correct : [],
+                                        pairs: existingPairs,
+                                        shortAnswer: q.question_type === 'short_answer' ? (q.answer_key?.correct || '') : ''
+                                      });
+                                      setQuestionModalOpen(true);
+                                    }}
+                                    className="p-1.5 text-amber-500 hover:bg-amber-50 rounded-lg"
+                                  >
+                                    <Edit size={16} />
+                                  </button>
+                                  <button
+                                    onClick={() => deleteFromSupabase('questions', setQuestions, questions, 'id', q.id)}
+                                    className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg"
+                                  >
+                                    <Trash2 size={16} />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })
                       )}
                     </tbody>
                   </table>
