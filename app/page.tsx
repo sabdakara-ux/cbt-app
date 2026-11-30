@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import * as XLSX from 'xlsx';
 import mammoth from 'mammoth';
@@ -40,6 +40,8 @@ const ArrowLeft = (p: any) => <IconBase {...p}><line x1="19" y1="12" x2="5" y2="
 const ChevronRight = (p: any) => <IconBase {...p}><polyline points="9 18 15 12 9 6" /></IconBase>;
 const MenuIcon = (p: any) => <IconBase {...p}><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="18" x2="21" y2="18" /></IconBase>;
 const CheckSquare = (p: any) => <IconBase {...p}><polyline points="9 11 12 14 22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></IconBase>;
+const ImageIcon = (p: any) => <IconBase {...p}><rect x="3" y="3" width="18" height="18" rx="2" ry="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" /></IconBase>;
+const SigmaIcon = (p: any) => <IconBase {...p}><path d="M18 7V4H6l6 8-6 8h12v-3" /></IconBase>;
 
 // ==========================================
 // 2. DATA TYPES & HELPERS
@@ -144,6 +146,78 @@ interface AdminDashboardProps {
   onRefresh: () => Promise<void> | void;
   onBack: () => void;
 }
+
+// Helper: Kategori Simbol Matematika untuk Pembuatan Soal
+const MATH_SYMBOL_GROUPS = [
+  {
+    label: 'Pangkat & Indeks',
+    symbols: ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹', 'ⁿ', '⁻', '⁺', '₀', '₁', '₂', '₃', '₄', '₅', 'ₙ']
+  },
+  {
+    label: 'Operator & Relasi',
+    symbols: ['×', '÷', '±', '∓', '·', '≠', '≈', '≡', '≤', '≥', '<', '>', '∝']
+  },
+  {
+    label: 'Akar, Pecahan & Kalkulus',
+    symbols: ['√', '∛', '∜', '½', '⅓', '⅔', '¼', '¾', '⅕', '⅖', '⅗', '⅘', '⅙', '⅚', '⅛', '⅜', '⅝', '⅞', '∑', '∏', '∫', '∂', '∆', '∞']
+  },
+  {
+    label: 'Sudut & Yunani',
+    symbols: ['°', '′', '″', '∠', '⊥', '∥', '△', '□', '○', 'π', 'θ', 'α', 'β', 'γ', 'δ', 'λ', 'μ', 'ρ', 'σ', 'φ', 'ω', 'Ω']
+  },
+  {
+    label: 'Himpunan & Logika',
+    symbols: ['∈', '∉', '⊂', '⊄', '⊆', '⊇', '∪', '∩', '∅', '∀', '∃', '⇒', '⇔', '∧', '∨', '¬', '∴']
+  }
+];
+
+// Helper: Kompresi gambar lokal menjadi Data URL ringan sebelum disisipkan ke soal
+const compressImageToDataUrl = (file: File, maxWidth = 800, quality = 0.82): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
+        if (width > maxWidth) {
+          height = Math.round((height * maxWidth) / width);
+          width = maxWidth;
+        }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(event.target?.result as string);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const outputType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+        resolve(canvas.toDataURL(outputType, quality));
+      };
+      img.onerror = () => reject(new Error('Gagal memproses file gambar.'));
+      img.src = event.target?.result as string;
+    };
+    reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+    reader.readAsDataURL(file);
+  });
+};
+
+// Helper: Pisahkan teks soal dengan tag <img> saat form edit soal dibuka agar editor tetap bersih
+const extractImagesFromQuestionHtml = (html: string): { cleanText: string; images: string[] } => {
+  if (!html) return { cleanText: '', images: [] };
+  const images: string[] = [];
+  let cleanText = html.replace(/<div[^>]*>\s*<img[^>]+src=["']([^"']+)["'][^>]*>\s*<\/div>/gi, (_, src) => {
+    if (src) images.push(src);
+    return '';
+  });
+  cleanText = cleanText.replace(/<img[^>]+src=["']([^"']+)["'][^>]*>/gi, (_, src) => {
+    if (src) images.push(src);
+    return '';
+  });
+  return { cleanText: cleanText.trim(), images };
+};
 
 // Helper: Label tampilan untuk 5 tipe soal
 const getQuestionTypeLabel = (type: string) => {
@@ -1021,7 +1095,7 @@ function ExamView({ session, onFinish }: any) {
 
               <div className="prose max-w-none mb-8">
                 <div
-                  className="whitespace-pre-wrap text-xl font-medium leading-relaxed text-slate-800"
+                  className="whitespace-pre-wrap text-xl font-medium leading-relaxed text-slate-800 [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-xl [&_img]:my-3 [&_img]:border [&_img]:border-slate-200 [&_sup]:text-sm [&_sub]:text-sm"
                   dangerouslySetInnerHTML={{ __html: currentQ.question_text }}
                 />
               </div>
@@ -1171,11 +1245,11 @@ function ExamView({ session, onFinish }: any) {
 // ==========================================
 // 6. REUSABLE MODAL COMPONENT
 // ==========================================
-function Modal({ title, isOpen, onClose, children }: any) {
+function Modal({ title, isOpen, onClose, children, maxWidth = 'max-w-lg' }: any) {
   if (!isOpen) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden transform transition-all animate-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col">
+      <div className={`bg-white rounded-3xl shadow-2xl w-full ${maxWidth} overflow-hidden transform transition-all animate-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col`}>
         <div className="flex justify-between items-center px-6 py-4 border-b border-slate-100 bg-slate-50/50 shrink-0">
           <h3 className="font-extrabold text-slate-800">{title}</h3>
           <button onClick={onClose} className="text-slate-400 hover:text-red-500 transition"><XCircle size={20} /></button>
@@ -1218,6 +1292,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
     id: '',
     question_type: 'multiple_choice' as QuestionType,
     question_text: '',
+    question_images: [] as string[],
     options: ['', '', '', '', ''],
     correct: '',
     correctMultiple: [] as string[],
@@ -1228,6 +1303,117 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
     ],
     shortAnswer: ''
   });
+
+  // State & Ref untuk Fitur Sisip Gambar dan Editor Matematika di Modal Soal
+  const questionTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const lastFocusedFieldRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
+  const [showMathPalette, setShowMathPalette] = useState(false);
+  const [activeMathGroupIdx, setActiveMathGroupIdx] = useState(0);
+  const [showImageUrlInput, setShowImageUrlInput] = useState(false);
+  const [imageUrlDraft, setImageUrlDraft] = useState('');
+  const [isProcessingImage, setIsProcessingImage] = useState(false);
+
+  const handleInsertImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsProcessingImage(true);
+    try {
+      const compressedDataUrl = await compressImageToDataUrl(file);
+      setQuestionForm((prev) => ({
+        ...prev,
+        question_images: [...prev.question_images, compressedDataUrl]
+      }));
+    } catch (err: any) {
+      setAdminAlert(err?.message || 'Gagal menyisipkan gambar.');
+    } finally {
+      setIsProcessingImage(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleInsertImageUrl = () => {
+    const trimmed = imageUrlDraft.trim();
+    if (!trimmed) return;
+    setQuestionForm((prev) => ({
+      ...prev,
+      question_images: [...prev.question_images, trimmed]
+    }));
+    setImageUrlDraft('');
+    setShowImageUrlInput(false);
+  };
+
+  const handleWrapQuestionTag = (tag: 'sup' | 'sub') => {
+    const el = questionTextareaRef.current;
+    const text = questionForm.question_text;
+    const openTag = `<${tag}>`;
+    const closeTag = `</${tag}>`;
+
+    if (!el) {
+      setQuestionForm((prev) => ({ ...prev, question_text: `${prev.question_text}${openTag}${closeTag}` }));
+      return;
+    }
+
+    const start = el.selectionStart ?? text.length;
+    const end = el.selectionEnd ?? text.length;
+    const selected = text.substring(start, end);
+    const nextText = `${text.substring(0, start)}${openTag}${selected}${closeTag}${text.substring(end)}`;
+
+    setQuestionForm((prev) => ({ ...prev, question_text: nextText }));
+    requestAnimationFrame(() => {
+      el.focus();
+      const cursorPos = selected ? start + openTag.length + selected.length + closeTag.length : start + openTag.length;
+      el.setSelectionRange(cursorPos, cursorPos);
+    });
+  };
+
+  const handleInsertMathSymbol = (symbol: string) => {
+    const target = lastFocusedFieldRef.current || questionTextareaRef.current;
+    if (!target) {
+      setQuestionForm((prev) => ({ ...prev, question_text: prev.question_text + symbol }));
+      return;
+    }
+
+    const start = target.selectionStart ?? target.value.length;
+    const end = target.selectionEnd ?? target.value.length;
+    const nextVal = `${target.value.substring(0, start)}${symbol}${target.value.substring(end)}`;
+
+    const fieldName = target.dataset.field || 'question_text';
+    if (fieldName === 'question_text') {
+      setQuestionForm((prev) => ({ ...prev, question_text: nextVal }));
+    } else if (fieldName.startsWith('option_')) {
+      const idx = Number(fieldName.replace('option_', ''));
+      setQuestionForm((prev) => {
+        const updated = [...prev.options];
+        const oldVal = updated[idx];
+        updated[idx] = nextVal;
+        const nextCorrect = prev.correct === oldVal ? nextVal : prev.correct;
+        const nextCorrectMultiple = prev.correctMultiple.map((c) => (c === oldVal ? nextVal : c));
+        return { ...prev, options: updated, correct: nextCorrect, correctMultiple: nextCorrectMultiple };
+      });
+    } else if (fieldName === 'shortAnswer') {
+      setQuestionForm((prev) => ({ ...prev, shortAnswer: nextVal }));
+    } else if (fieldName.startsWith('pair_left_')) {
+      const idx = Number(fieldName.replace('pair_left_', ''));
+      setQuestionForm((prev) => {
+        const updated = [...prev.pairs];
+        updated[idx] = { ...updated[idx], left: nextVal };
+        return { ...prev, pairs: updated };
+      });
+    } else if (fieldName.startsWith('pair_right_')) {
+      const idx = Number(fieldName.replace('pair_right_', ''));
+      setQuestionForm((prev) => {
+        const updated = [...prev.pairs];
+        updated[idx] = { ...updated[idx], right: nextVal };
+        return { ...prev, pairs: updated };
+      });
+    }
+
+    requestAnimationFrame(() => {
+      target.focus();
+      const nextCursor = start + symbol.length;
+      target.setSelectionRange(nextCursor, nextCursor);
+    });
+  };
 
   const visibleSubjects = currentUser.role === 'teacher' ? subjects.filter((s: any) => currentUser.subjectIds.includes(s.id)) : subjects;
   const visibleSubjectIds = visibleSubjects.map((s: any) => s.id);
@@ -1507,12 +1693,25 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
       answerKeyJson = {};
     }
 
+    if (!questionForm.question_text.trim() && questionForm.question_images.length === 0) {
+      setAdminAlert('Teks pertanyaan atau gambar soal tidak boleh kosong.');
+      return;
+    }
+
+    const imagesHtml = questionForm.question_images
+      .map(
+        (src) =>
+          `<div class="my-3"><img src="${src}" alt="Gambar Soal" style="max-width: 100%; height: auto; border-radius: 12px;" /></div>`
+      )
+      .join('');
+    const combinedQuestionText = [questionForm.question_text.trim(), imagesHtml].filter(Boolean).join('\n');
+
     setSaving(true);
 
     const dbPayload = {
       subject_id: selectedSubjectId,
       question_type: questionForm.question_type,
-      question_text: questionForm.question_text.trim(),
+      question_text: combinedQuestionText,
       payload: payloadJson,
       answer_key: answerKeyJson,
       weight: questionForm.question_type === 'essay' ? 5 : 1,
@@ -2504,10 +2703,14 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                       </label>
                       <button
                         onClick={() => {
+                          setShowMathPalette(false);
+                          setShowImageUrlInput(false);
+                          setImageUrlDraft('');
                           setQuestionForm({
                             id: '',
                             question_type: 'multiple_choice',
                             question_text: '',
+                            question_images: [],
                             options: ['', '', '', '', ''],
                             correct: '',
                             correctMultiple: [],
@@ -2546,11 +2749,17 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                         filteredQuestions.map((q: any, idx: number) => {
                           const matchingKeyMap = q.question_type === 'matching' ? extractMatchingAnswerMap(q.answer_key) : {};
                           const matchingEntries = Object.entries(matchingKeyMap);
+                          const { cleanText: previewText, images: previewImages } = extractImagesFromQuestionHtml(q.question_text);
                           return (
                             <tr key={q.id} className="hover:bg-slate-50 transition">
                               <td className="px-6 py-4 font-semibold">{idx + 1}</td>
                               <td className="px-6 py-4">
-                                <div className="line-clamp-2 font-medium text-slate-800" dangerouslySetInnerHTML={{ __html: q.question_text }}></div>
+                                <div className="line-clamp-2 font-medium text-slate-800" dangerouslySetInnerHTML={{ __html: previewText || (previewImages.length > 0 ? '<em>(Soal Gambar)</em>' : '') }}></div>
+                                {previewImages.length > 0 && (
+                                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md mt-1 mr-2">
+                                    <ImageIcon size={12} /> {previewImages.length} Gambar
+                                  </span>
+                                )}
                                 {q.question_type === 'multiple_choice' && q.answer_key?.correct && (
                                   <span className="text-xs text-emerald-600 font-bold mt-1 inline-block">Kunci: {q.answer_key.correct}</span>
                                 )}
@@ -2595,10 +2804,16 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                                         }
                                       }
 
+                                      const { cleanText, images } = extractImagesFromQuestionHtml(q.question_text);
+                                      setShowMathPalette(false);
+                                      setShowImageUrlInput(false);
+                                      setImageUrlDraft('');
+
                                       setQuestionForm({
                                         id: q.id,
                                         question_type: q.question_type,
-                                        question_text: q.question_text,
+                                        question_text: cleanText,
+                                        question_images: images,
                                         options: [opts[0] || '', opts[1] || '', opts[2] || '', opts[3] || '', opts[4] || ''],
                                         correct: q.question_type === 'multiple_choice' ? (q.answer_key?.correct || '') : '',
                                         correctMultiple: q.question_type === 'complex_multiple_choice' && Array.isArray(q.answer_key?.correct) ? q.answer_key.correct : [],
@@ -3361,7 +3576,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
           </form>
         </Modal>
 
-        <Modal title={`${questionForm.id ? 'Edit' : 'Tambah'} Soal`} isOpen={isQuestionModalOpen} onClose={() => setQuestionModalOpen(false)}>
+        <Modal title={`${questionForm.id ? 'Edit' : 'Tambah'} Soal`} isOpen={isQuestionModalOpen} onClose={() => setQuestionModalOpen(false)} maxWidth="max-w-2xl">
           <form onSubmit={saveQuestion} className="space-y-4">
             <div><label className="block text-xs font-bold text-slate-700 mb-1">Tipe Soal</label>
               <select className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none font-semibold" value={questionForm.question_type} onChange={(e) => setQuestionForm({ ...questionForm, question_type: e.target.value as QuestionType })}>
@@ -3373,8 +3588,170 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
               </select>
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Pertanyaan / Teks Soal</label>
-              <textarea required rows={4} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none" value={questionForm.question_text} onChange={(e) => setQuestionForm({ ...questionForm, question_text: e.target.value })} placeholder="Tuliskan soal di sini (Mendukung HTML untuk file dari word)..." />
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <label className="block text-xs font-bold text-slate-700">Pertanyaan / Teks Soal</label>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleWrapQuestionTag('sup')}
+                    title="Buat Bilangan Berpangkat (Blok teks lalu klik, atau klik lalu ketik pangkat)"
+                    className="px-2.5 py-1 bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-700 rounded-lg text-xs font-extrabold border border-slate-200 transition"
+                  >
+                    x<sup>n</sup> Pangkat
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleWrapQuestionTag('sub')}
+                    title="Buat Indeks Bawah / Subscript"
+                    className="px-2.5 py-1 bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-700 rounded-lg text-xs font-extrabold border border-slate-200 transition"
+                  >
+                    x<sub>n</sub> Indeks
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setShowMathPalette((prev) => !prev)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-extrabold border transition flex items-center gap-1 ${
+                      showMathPalette
+                        ? 'bg-indigo-600 text-white border-indigo-600'
+                        : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200'
+                    }`}
+                  >
+                    <SigmaIcon size={13} /> Simbol Matematika
+                  </button>
+                  <label className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-extrabold transition flex items-center gap-1 cursor-pointer">
+                    <ImageIcon size={13} /> {isProcessingImage ? 'Memproses...' : 'Sisipkan Gambar'}
+                    <input type="file" accept="image/*" className="hidden" onChange={handleInsertImageFile} disabled={isProcessingImage} />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowImageUrlInput((prev) => !prev)}
+                    title="Sisipkan gambar melalui tautan URL"
+                    className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 rounded-lg text-[11px] font-bold transition"
+                  >
+                    URL
+                  </button>
+                </div>
+              </div>
+
+              {/* Panel Input URL Gambar Opsional */}
+              {showImageUrlInput && (
+                <div className="mb-2.5 p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center gap-2">
+                  <input
+                    type="url"
+                    className="flex-1 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs outline-none focus:border-indigo-500"
+                    placeholder="Tempel link URL gambar (https://...)"
+                    value={imageUrlDraft}
+                    onChange={(e) => setImageUrlDraft(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleInsertImageUrl}
+                    className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition"
+                  >
+                    Sisipkan
+                  </button>
+                </div>
+              )}
+
+              {/* Panel Simbol Matematika & Pangkat Cepat */}
+              {showMathPalette && (
+                <div className="mb-2.5 p-3 bg-indigo-50/70 border border-indigo-200 rounded-2xl space-y-2.5">
+                  <div className="flex flex-wrap gap-1 border-b border-indigo-100 pb-2">
+                    {MATH_SYMBOL_GROUPS.map((grp, gIdx) => (
+                      <button
+                        key={grp.label}
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => setActiveMathGroupIdx(gIdx)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
+                          activeMathGroupIdx === gIdx
+                            ? 'bg-indigo-600 text-white shadow-sm'
+                            : 'bg-white text-slate-600 hover:bg-indigo-100'
+                        }`}
+                      >
+                        {grp.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {MATH_SYMBOL_GROUPS[activeMathGroupIdx]?.symbols.map((sym) => (
+                      <button
+                        key={sym}
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => handleInsertMathSymbol(sym)}
+                        className="min-w-[34px] h-8 px-2 bg-white hover:bg-indigo-600 hover:text-white text-slate-800 border border-slate-200 rounded-lg font-bold text-sm shadow-2xs transition flex items-center justify-center"
+                        title={`Sisipkan ${sym}`}
+                      >
+                        {sym}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-indigo-800/80 font-medium">
+                    Klik simbol di atas untuk menyisipkan ke teks soal maupun kolom pilihan jawaban yang sedang aktif. Gunakan tombol <strong>xⁿ Pangkat</strong> untuk pangkat panjang seperti <code>x<sup>2n+1</sup></code>.
+                  </p>
+                </div>
+              )}
+
+              <textarea
+                ref={questionTextareaRef}
+                data-field="question_text"
+                onFocus={(e) => { lastFocusedFieldRef.current = e.currentTarget; }}
+                required={questionForm.question_images.length === 0}
+                rows={4}
+                className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500 focus:bg-white transition"
+                value={questionForm.question_text}
+                onChange={(e) => setQuestionForm({ ...questionForm, question_text: e.target.value })}
+                placeholder="Tuliskan soal di sini (Mendukung simbol matematika, bilangan berpangkat, dan HTML)..."
+              />
+
+              {/* Pratinjau Langsung Pangkat / Format Jika Menggunakan Tag <sup> atau <sub> */}
+              {(questionForm.question_text.includes('<sup>') || questionForm.question_text.includes('<sub>')) && (
+                <div className="mt-2 p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                  <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block mb-1">
+                    Pratinjau Tampilan Soal:
+                  </span>
+                  <div
+                    className="text-sm font-medium text-slate-800 whitespace-pre-wrap"
+                    dangerouslySetInnerHTML={{ __html: questionForm.question_text }}
+                  />
+                </div>
+              )}
+
+              {/* Daftar Gambar yang Disisipkan dalam Soal */}
+              {questionForm.question_images.length > 0 && (
+                <div className="mt-2.5 p-3 bg-emerald-50/50 border border-emerald-200 rounded-2xl space-y-2.5">
+                  <span className="text-xs font-extrabold text-emerald-800 flex items-center gap-1.5">
+                    <ImageIcon size={14} /> Gambar Terlampir di Dalam Soal ({questionForm.question_images.length})
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {questionForm.question_images.map((imgSrc, imgIdx) => (
+                      <div key={imgIdx} className="relative group bg-white p-2 rounded-xl border border-slate-200 shadow-2xs">
+                        <img
+                          src={imgSrc}
+                          alt={`Lampiran Soal ${imgIdx + 1}`}
+                          className="w-full max-h-40 object-contain rounded-lg bg-slate-50"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setQuestionForm((prev) => ({
+                              ...prev,
+                              question_images: prev.question_images.filter((_, i) => i !== imgIdx)
+                            }))
+                          }
+                          className="mt-2 w-full py-1.5 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs rounded-lg flex items-center justify-center gap-1 transition"
+                        >
+                          <Trash2 size={13} /> Hapus Gambar
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {questionForm.question_type === 'multiple_choice' && (
@@ -3386,7 +3763,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                     <div key={label} className="flex items-center gap-2">
                       <input type="radio" name="correct_answer_radio" checked={optVal !== '' && questionForm.correct === optVal} onChange={() => setQuestionForm({ ...questionForm, correct: optVal })} title="Tandai sebagai jawaban benar" className="w-4 h-4 text-emerald-600 focus:ring-emerald-500 shrink-0" required={idx === 0} />
                       <span className="font-bold text-xs text-slate-500 w-5">{label}.</span>
-                      <input required={idx < 4} className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" value={optVal} onChange={(e) => { const updated = [...questionForm.options]; const wasCorrect = questionForm.correct === updated[idx]; updated[idx] = e.target.value; setQuestionForm({ ...questionForm, options: updated, correct: wasCorrect ? e.target.value : questionForm.correct }); }} placeholder={`Opsi ${label}`} />
+                      <input required={idx < 4} data-field={`option_${idx}`} onFocus={(e) => { lastFocusedFieldRef.current = e.currentTarget; }} className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" value={optVal} onChange={(e) => { const updated = [...questionForm.options]; const wasCorrect = questionForm.correct === updated[idx]; updated[idx] = e.target.value; setQuestionForm({ ...questionForm, options: updated, correct: wasCorrect ? e.target.value : questionForm.correct }); }} placeholder={`Opsi ${label}`} />
                     </div>
                   );
                 })}
@@ -3419,6 +3796,8 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                       <span className="font-bold text-xs text-slate-500 w-5">{label}.</span>
                       <input
                         required={idx < 4}
+                        data-field={`option_${idx}`}
+                        onFocus={(e) => { lastFocusedFieldRef.current = e.currentTarget; }}
                         className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500"
                         value={optVal}
                         onChange={(e) => {
@@ -3454,6 +3833,8 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                     <span className="font-bold text-xs text-slate-500 w-5">{idx + 1}.</span>
                     <input
                       required={idx < 2}
+                      data-field={`pair_left_${idx}`}
+                      onFocus={(e) => { lastFocusedFieldRef.current = e.currentTarget; }}
                       className="flex-1 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500"
                       value={pair.left}
                       onChange={(e) => {
@@ -3466,6 +3847,8 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                     <span className="text-slate-400 font-bold">→</span>
                     <input
                       required={idx < 2}
+                      data-field={`pair_right_${idx}`}
+                      onFocus={(e) => { lastFocusedFieldRef.current = e.currentTarget; }}
                       className="flex-1 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500"
                       value={pair.right}
                       onChange={(e) => {
@@ -3500,6 +3883,8 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                 <input
                   required
                   type="text"
+                  data-field="shortAnswer"
+                  onFocus={(e) => { lastFocusedFieldRef.current = e.currentTarget; }}
                   className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500 font-semibold"
                   value={questionForm.shortAnswer}
                   onChange={(e) => setQuestionForm({ ...questionForm, shortAnswer: e.target.value })}
@@ -3509,7 +3894,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
               </div>
             )}
 
-            <button type="submit" disabled={saving} className="w-full py-3 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 disabled:opacity-60">{saving ? 'Menyimpan...' : 'Simpan Soal'}</button>
+            <button type="submit" disabled={saving || isProcessingImage} className="w-full py-3 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 disabled:opacity-60">{saving ? 'Menyimpan...' : 'Simpan Soal'}</button>
           </form>
         </Modal>
 
@@ -3594,7 +3979,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                           </div>
 
                           <div
-                            className="text-sm font-semibold text-slate-800 leading-relaxed"
+                            className="text-sm font-semibold text-slate-800 leading-relaxed [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-xl [&_img]:my-2"
                             dangerouslySetInnerHTML={{ __html: eq.question_text }}
                           />
 
