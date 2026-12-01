@@ -147,11 +147,11 @@ interface AdminDashboardProps {
   onBack: () => void;
 }
 
-// Helper: Kategori Simbol Matematika untuk Pembuatan Soal
+// Helper: Kategori Simbol Matematika untuk Pembuatan Soal & Pilihan Jawaban
 const MATH_SYMBOL_GROUPS = [
   {
     label: 'Pangkat & Indeks',
-    symbols: ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹', 'ⁿ', '⁻', '⁺', '₀', '₁', '₂', '₃', '₄', '₅', 'ₙ']
+    symbols: ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹', 'ⁿ', '⁻', '⁺', '⁄', '₀', '₁', '₂', '₃', '₄', '₅', 'ₙ']
   },
   {
     label: 'Operator & Relasi',
@@ -171,7 +171,7 @@ const MATH_SYMBOL_GROUPS = [
   }
 ];
 
-// Helper: Kompresi gambar lokal menjadi Data URL ringan sebelum disisipkan ke soal
+// Helper: Kompresi gambar lokal menjadi Data URL ringan sebelum disisipkan ke soal / pilihan jawaban
 const compressImageToDataUrl = (file: File, maxWidth = 800, quality = 0.82): Promise<string> => {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -217,6 +217,37 @@ const extractImagesFromQuestionHtml = (html: string): { cleanText: string; image
     return '';
   });
   return { cleanText: cleanText.trim(), images };
+};
+
+// Helper: Pisahkan teks pilihan jawaban dengan gambar yang disisipkan pada opsi
+const extractOptionParts = (rawOption: string): { text: string; image: string } => {
+  if (!rawOption) return { text: '', image: '' };
+  let image = '';
+  let text = rawOption.replace(/<div[^>]*>\s*<img[^>]+src=["']([^"']+)["'][^>]*>\s*<\/div>/gi, (_, src) => {
+    if (src && !image) image = src;
+    return '';
+  });
+  text = text.replace(/<img[^>]+src=["']([^"']+)["'][^>]*>/gi, (_, src) => {
+    if (src && !image) image = src;
+    return '';
+  });
+  return { text: text.trim(), image };
+};
+
+// Helper: Gabungkan kembali teks opsi (termasuk pangkat pecahan <sup>) & gambar opsi menjadi string penyimpanan
+const buildOptionHtml = (text: string, image: string): string => {
+  const cleanText = text.trim();
+  const cleanImg = image.trim();
+  if (!cleanText && !cleanImg) return '';
+  if (!cleanImg) return cleanText;
+  const imgTag = `<div class="mt-2"><img src="${cleanImg}" alt="Gambar Pilihan" style="max-width: 240px; max-height: 180px; height: auto; border-radius: 10px;" /></div>`;
+  return cleanText ? `${cleanText}${imgTag}` : imgTag;
+};
+
+// Helper: Ubah notasi pangkat pecahan seperti ^(1/2) atau <sup>1/2</sup> agar dirender rapi dengan HTML
+const formatMathHtml = (raw: string): string => {
+  if (!raw) return '';
+  return raw.replace(/\^\(([^)]+)\)/g, '<sup>$1</sup>');
 };
 
 // Helper: Label tampilan untuk 5 tipe soal
@@ -1096,7 +1127,7 @@ function ExamView({ session, onFinish }: any) {
               <div className="prose max-w-none mb-8">
                 <div
                   className="whitespace-pre-wrap text-xl font-medium leading-relaxed text-slate-800 [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-xl [&_img]:my-3 [&_img]:border [&_img]:border-slate-200 [&_sup]:text-sm [&_sub]:text-sm"
-                  dangerouslySetInnerHTML={{ __html: currentQ.question_text }}
+                  dangerouslySetInnerHTML={{ __html: formatMathHtml(currentQ.question_text) }}
                 />
               </div>
 
@@ -1104,9 +1135,12 @@ function ExamView({ session, onFinish }: any) {
                 {currentQ.question_type === 'multiple_choice' && (
                   <div className="space-y-3">
                     {(currentQ.payload?.options || []).map((opt: string, i: number) => (
-                      <label key={i} className={`flex items-center p-4 border-2 rounded-2xl cursor-pointer transition-all ${answers[currentQ.id] === opt ? 'bg-indigo-50 border-indigo-500 shadow-sm' : 'border-slate-200 hover:bg-slate-50 hover:border-slate-300'}`}>
-                        <input type="radio" name={`q_${currentQ.id}`} value={opt} checked={answers[currentQ.id] === opt} onChange={() => handleAnswerChange(currentQ.id, opt)} className="w-5 h-5 text-indigo-600 focus:ring-indigo-500" />
-                        <span className="ml-4 text-slate-700 font-medium text-lg">{opt}</span>
+                      <label key={i} className={`flex items-start p-4 border-2 rounded-2xl cursor-pointer transition-all ${answers[currentQ.id] === opt ? 'bg-indigo-50 border-indigo-500 shadow-sm' : 'border-slate-200 hover:bg-slate-50 hover:border-slate-300'}`}>
+                        <input type="radio" name={`q_${currentQ.id}`} value={opt} checked={answers[currentQ.id] === opt} onChange={() => handleAnswerChange(currentQ.id, opt)} className="w-5 h-5 mt-1 text-indigo-600 focus:ring-indigo-500 shrink-0" />
+                        <span
+                          className="ml-4 text-slate-700 font-medium text-lg [&_img]:max-w-xs [&_img]:max-h-48 [&_img]:rounded-xl [&_img]:mt-2 [&_img]:border [&_img]:border-slate-200 [&_sup]:text-xs [&_sub]:text-xs"
+                          dangerouslySetInnerHTML={{ __html: formatMathHtml(opt) }}
+                        />
                       </label>
                     ))}
                   </div>
@@ -1119,7 +1153,7 @@ function ExamView({ session, onFinish }: any) {
                       const selectedList: string[] = Array.isArray(answers[currentQ.id]) ? answers[currentQ.id] : [];
                       const isChecked = selectedList.includes(opt);
                       return (
-                        <label key={i} className={`flex items-center p-4 border-2 rounded-2xl cursor-pointer transition-all ${isChecked ? 'bg-indigo-50 border-indigo-500 shadow-sm' : 'border-slate-200 hover:bg-slate-50 hover:border-slate-300'}`}>
+                        <label key={i} className={`flex items-start p-4 border-2 rounded-2xl cursor-pointer transition-all ${isChecked ? 'bg-indigo-50 border-indigo-500 shadow-sm' : 'border-slate-200 hover:bg-slate-50 hover:border-slate-300'}`}>
                           <input
                             type="checkbox"
                             checked={isChecked}
@@ -1129,9 +1163,12 @@ function ExamView({ session, onFinish }: any) {
                                 : [...selectedList, opt];
                               handleAnswerChange(currentQ.id, nextList);
                             }}
-                            className="w-5 h-5 text-indigo-600 rounded focus:ring-indigo-500"
+                            className="w-5 h-5 mt-1 text-indigo-600 rounded focus:ring-indigo-500 shrink-0"
                           />
-                          <span className="ml-4 text-slate-700 font-medium text-lg">{opt}</span>
+                          <span
+                            className="ml-4 text-slate-700 font-medium text-lg [&_img]:max-w-xs [&_img]:max-h-48 [&_img]:rounded-xl [&_img]:mt-2 [&_img]:border [&_img]:border-slate-200 [&_sup]:text-xs [&_sub]:text-xs"
+                            dangerouslySetInnerHTML={{ __html: formatMathHtml(opt) }}
+                          />
                         </label>
                       );
                     })}
@@ -1294,6 +1331,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
     question_text: '',
     question_images: [] as string[],
     options: ['', '', '', '', ''],
+    option_images: ['', '', '', '', ''],
     correct: '',
     correctMultiple: [] as string[],
     pairs: [
@@ -1304,7 +1342,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
     shortAnswer: ''
   });
 
-  // State & Ref untuk Fitur Sisip Gambar dan Editor Matematika di Modal Soal
+  // State & Ref untuk Fitur Sisip Gambar dan Editor Matematika di Modal Soal & Pilihan Jawaban
   const questionTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const lastFocusedFieldRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
   const [showMathPalette, setShowMathPalette] = useState(false);
@@ -1331,6 +1369,55 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
     }
   };
 
+  const handleInsertOptionImageFile = async (idx: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsProcessingImage(true);
+    try {
+      const compressedDataUrl = await compressImageToDataUrl(file, 480, 0.8);
+      setQuestionForm((prev) => {
+        const oldFullOption = buildOptionHtml(prev.options[idx] || '', prev.option_images[idx] || '');
+        const updatedImages = [...prev.option_images];
+        updatedImages[idx] = compressedDataUrl;
+        const newFullOption = buildOptionHtml(prev.options[idx] || '', compressedDataUrl);
+
+        const nextCorrect = prev.correct === oldFullOption ? newFullOption : prev.correct;
+        const nextCorrectMultiple = prev.correctMultiple.map((c) => (c === oldFullOption ? newFullOption : c));
+        return {
+          ...prev,
+          option_images: updatedImages,
+          correct: nextCorrect,
+          correctMultiple: nextCorrectMultiple
+        };
+      });
+    } catch (err: any) {
+      setAdminAlert(err?.message || 'Gagal menyisipkan gambar pada pilihan jawaban.');
+    } finally {
+      setIsProcessingImage(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleRemoveOptionImage = (idx: number) => {
+    setQuestionForm((prev) => {
+      const oldFullOption = buildOptionHtml(prev.options[idx] || '', prev.option_images[idx] || '');
+      const updatedImages = [...prev.option_images];
+      updatedImages[idx] = '';
+      const newFullOption = buildOptionHtml(prev.options[idx] || '', '');
+
+      const nextCorrect = prev.correct === oldFullOption ? newFullOption : prev.correct;
+      const nextCorrectMultiple = prev.correctMultiple
+        .map((c) => (c === oldFullOption ? newFullOption : c))
+        .filter(Boolean);
+      return {
+        ...prev,
+        option_images: updatedImages,
+        correct: nextCorrect,
+        correctMultiple: nextCorrectMultiple
+      };
+    });
+  };
+
   const handleInsertImageUrl = () => {
     const trimmed = imageUrlDraft.trim();
     if (!trimmed) return;
@@ -1342,27 +1429,66 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
     setShowImageUrlInput(false);
   };
 
-  const handleWrapQuestionTag = (tag: 'sup' | 'sub') => {
-    const el = questionTextareaRef.current;
-    const text = questionForm.question_text;
+  const handleWrapQuestionTag = (tag: 'sup' | 'sub', isFractionPower = false) => {
+    const target = lastFocusedFieldRef.current || questionTextareaRef.current;
     const openTag = `<${tag}>`;
     const closeTag = `</${tag}>`;
 
-    if (!el) {
-      setQuestionForm((prev) => ({ ...prev, question_text: `${prev.question_text}${openTag}${closeTag}` }));
+    if (!target) {
+      const snippet = isFractionPower ? '<sup>1/2</sup>' : `${openTag}${closeTag}`;
+      setQuestionForm((prev) => ({ ...prev, question_text: `${prev.question_text}${snippet}` }));
       return;
     }
 
-    const start = el.selectionStart ?? text.length;
-    const end = el.selectionEnd ?? text.length;
-    const selected = text.substring(start, end);
-    const nextText = `${text.substring(0, start)}${openTag}${selected}${closeTag}${text.substring(end)}`;
+    const start = target.selectionStart ?? target.value.length;
+    const end = target.selectionEnd ?? target.value.length;
+    const selected = target.value.substring(start, end);
+    const innerText = selected || (isFractionPower ? '1/2' : '');
+    const nextVal = `${target.value.substring(0, start)}${openTag}${innerText}${closeTag}${target.value.substring(end)}`;
+    const fieldName = target.dataset.field || 'question_text';
 
-    setQuestionForm((prev) => ({ ...prev, question_text: nextText }));
+    if (fieldName === 'question_text') {
+      setQuestionForm((prev) => ({ ...prev, question_text: nextVal }));
+    } else if (fieldName.startsWith('option_')) {
+      const idx = Number(fieldName.replace('option_', ''));
+      setQuestionForm((prev) => {
+        const updated = [...prev.options];
+        const oldFull = buildOptionHtml(updated[idx] || '', prev.option_images[idx] || '');
+        updated[idx] = nextVal;
+        const newFull = buildOptionHtml(nextVal, prev.option_images[idx] || '');
+        const nextCorrect = prev.correct === oldFull ? newFull : prev.correct;
+        const nextCorrectMultiple = prev.correctMultiple.map((c) => (c === oldFull ? newFull : c));
+        return { ...prev, options: updated, correct: nextCorrect, correctMultiple: nextCorrectMultiple };
+      });
+    } else if (fieldName === 'shortAnswer') {
+      setQuestionForm((prev) => ({ ...prev, shortAnswer: nextVal }));
+    } else if (fieldName.startsWith('pair_left_')) {
+      const idx = Number(fieldName.replace('pair_left_', ''));
+      setQuestionForm((prev) => {
+        const updated = [...prev.pairs];
+        updated[idx] = { ...updated[idx], left: nextVal };
+        return { ...prev, pairs: updated };
+      });
+    } else if (fieldName.startsWith('pair_right_')) {
+      const idx = Number(fieldName.replace('pair_right_', ''));
+      setQuestionForm((prev) => {
+        const updated = [...prev.pairs];
+        updated[idx] = { ...updated[idx], right: nextVal };
+        return { ...prev, pairs: updated };
+      });
+    }
+
     requestAnimationFrame(() => {
-      el.focus();
-      const cursorPos = selected ? start + openTag.length + selected.length + closeTag.length : start + openTag.length;
-      el.setSelectionRange(cursorPos, cursorPos);
+      target.focus();
+      if (selected) {
+        const cursorPos = start + openTag.length + selected.length + closeTag.length;
+        target.setSelectionRange(cursorPos, cursorPos);
+      } else if (isFractionPower) {
+        target.setSelectionRange(start + openTag.length, start + openTag.length + 3);
+      } else {
+        const cursorPos = start + openTag.length;
+        target.setSelectionRange(cursorPos, cursorPos);
+      }
     });
   };
 
@@ -1384,10 +1510,11 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
       const idx = Number(fieldName.replace('option_', ''));
       setQuestionForm((prev) => {
         const updated = [...prev.options];
-        const oldVal = updated[idx];
+        const oldFull = buildOptionHtml(updated[idx] || '', prev.option_images[idx] || '');
         updated[idx] = nextVal;
-        const nextCorrect = prev.correct === oldVal ? nextVal : prev.correct;
-        const nextCorrectMultiple = prev.correctMultiple.map((c) => (c === oldVal ? nextVal : c));
+        const newFull = buildOptionHtml(nextVal, prev.option_images[idx] || '');
+        const nextCorrect = prev.correct === oldFull ? newFull : prev.correct;
+        const nextCorrectMultiple = prev.correctMultiple.map((c) => (c === oldFull ? newFull : c));
         return { ...prev, options: updated, correct: nextCorrect, correctMultiple: nextCorrectMultiple };
       });
     } else if (fieldName === 'shortAnswer') {
@@ -1650,11 +1777,18 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
     e.preventDefault();
     if (!supabase || !selectedSubjectId) return;
 
-    const cleanedOptions = questionForm.options.map((o) => o.trim()).filter(Boolean);
+    const builtOptions = questionForm.options.map((optText, idx) =>
+      buildOptionHtml(optText, questionForm.option_images[idx] || '')
+    );
+    const cleanedOptions = builtOptions.filter(Boolean);
     let payloadJson: any = {};
     let answerKeyJson: any = {};
 
     if (questionForm.question_type === 'multiple_choice') {
+      if (!questionForm.correct || !cleanedOptions.includes(questionForm.correct)) {
+        setAdminAlert('Pilih salah satu opsi yang terisi sebagai kunci jawaban yang benar.');
+        return;
+      }
       payloadJson = { options: cleanedOptions };
       answerKeyJson = { correct: questionForm.correct };
     } else if (questionForm.question_type === 'complex_multiple_choice') {
@@ -2712,6 +2846,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                             question_text: '',
                             question_images: [],
                             options: ['', '', '', '', ''],
+                            option_images: ['', '', '', '', ''],
                             correct: '',
                             correctMultiple: [],
                             pairs: [
@@ -2750,21 +2885,44 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                           const matchingKeyMap = q.question_type === 'matching' ? extractMatchingAnswerMap(q.answer_key) : {};
                           const matchingEntries = Object.entries(matchingKeyMap);
                           const { cleanText: previewText, images: previewImages } = extractImagesFromQuestionHtml(q.question_text);
+                          const correctMcParts = q.question_type === 'multiple_choice' && q.answer_key?.correct
+                            ? extractOptionParts(q.answer_key.correct)
+                            : { text: '', image: '' };
                           return (
                             <tr key={q.id} className="hover:bg-slate-50 transition">
                               <td className="px-6 py-4 font-semibold">{idx + 1}</td>
                               <td className="px-6 py-4">
-                                <div className="line-clamp-2 font-medium text-slate-800" dangerouslySetInnerHTML={{ __html: previewText || (previewImages.length > 0 ? '<em>(Soal Gambar)</em>' : '') }}></div>
+                                <div className="line-clamp-2 font-medium text-slate-800" dangerouslySetInnerHTML={{ __html: formatMathHtml(previewText) || (previewImages.length > 0 ? '<em>(Soal Gambar)</em>' : '') }}></div>
                                 {previewImages.length > 0 && (
                                   <span className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md mt-1 mr-2">
                                     <ImageIcon size={12} /> {previewImages.length} Gambar
                                   </span>
                                 )}
                                 {q.question_type === 'multiple_choice' && q.answer_key?.correct && (
-                                  <span className="text-xs text-emerald-600 font-bold mt-1 inline-block">Kunci: {q.answer_key.correct}</span>
+                                  <span className="text-xs text-emerald-600 font-bold mt-1 inline-flex items-center gap-1">
+                                    Kunci:{' '}
+                                    <span dangerouslySetInnerHTML={{ __html: formatMathHtml(correctMcParts.text) || '' }} />
+                                    {correctMcParts.image && (
+                                      <span className="inline-flex items-center gap-0.5 text-[11px] bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
+                                        <ImageIcon size={11} /> Gambar
+                                      </span>
+                                    )}
+                                  </span>
                                 )}
                                 {q.question_type === 'complex_multiple_choice' && Array.isArray(q.answer_key?.correct) && q.answer_key.correct.length > 0 && (
-                                  <span className="text-xs text-emerald-600 font-bold mt-1 inline-block">Kunci: {q.answer_key.correct.join(', ')}</span>
+                                  <span className="text-xs text-emerald-600 font-bold mt-1 inline-block">
+                                    Kunci:{' '}
+                                    <span
+                                      dangerouslySetInnerHTML={{
+                                        __html: q.answer_key.correct
+                                          .map((c: string) => {
+                                            const p = extractOptionParts(c);
+                                            return p.text ? formatMathHtml(p.text) : '[Gambar]';
+                                          })
+                                          .join(', ')
+                                      }}
+                                    />
+                                  </span>
                                 )}
                                 {q.question_type === 'matching' && matchingEntries.length > 0 && (
                                   <span className="text-xs text-emerald-600 font-bold mt-1 inline-block">
@@ -2785,6 +2943,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                                   <button
                                     onClick={() => {
                                       const opts = q.payload?.options || [];
+                                      const parsedOpts = [0, 1, 2, 3, 4].map((idx) => extractOptionParts(opts[idx] || ''));
                                       let existingPairs: { left: string; right: string }[] = [
                                         { left: '', right: '' },
                                         { left: '', right: '' },
@@ -2814,7 +2973,8 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                                         question_type: q.question_type,
                                         question_text: cleanText,
                                         question_images: images,
-                                        options: [opts[0] || '', opts[1] || '', opts[2] || '', opts[3] || '', opts[4] || ''],
+                                        options: parsedOpts.map((p) => p.text),
+                                        option_images: parsedOpts.map((p) => p.image),
                                         correct: q.question_type === 'multiple_choice' ? (q.answer_key?.correct || '') : '',
                                         correctMultiple: q.question_type === 'complex_multiple_choice' && Array.isArray(q.answer_key?.correct) ? q.answer_key.correct : [],
                                         pairs: existingPairs,
@@ -3595,10 +3755,19 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => handleWrapQuestionTag('sup')}
-                    title="Buat Bilangan Berpangkat (Blok teks lalu klik, atau klik lalu ketik pangkat)"
+                    title="Buat Bilangan Berpangkat pada soal atau pilihan jawaban (Blok teks lalu klik, atau klik lalu ketik pangkat)"
                     className="px-2.5 py-1 bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-700 rounded-lg text-xs font-extrabold border border-slate-200 transition"
                   >
                     x<sup>n</sup> Pangkat
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleWrapQuestionTag('sup', true)}
+                    title="Sisipkan Pangkat Pecahan (misal: 2^(1/2) -> 2<sup>1/2</sup>) ke kolom aktif"
+                    className="px-2.5 py-1 bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-700 rounded-lg text-xs font-extrabold border border-slate-200 transition"
+                  >
+                    x<sup>a/b</sup> Pangkat Pecahan
                   </button>
                   <button
                     type="button"
@@ -3691,7 +3860,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                     ))}
                   </div>
                   <p className="text-[11px] text-indigo-800/80 font-medium">
-                    Klik simbol di atas untuk menyisipkan ke teks soal maupun kolom pilihan jawaban yang sedang aktif. Gunakan tombol <strong>xⁿ Pangkat</strong> untuk pangkat panjang seperti <code>x<sup>2n+1</sup></code>.
+                    Klik simbol di atas untuk menyisipkan ke teks soal maupun kolom pilihan jawaban yang sedang aktif. Gunakan tombol <strong>x<sup>a/b</sup> Pangkat Pecahan</strong> atau ketik <code>2^(1/2)</code> / <code>2&lt;sup&gt;1/2&lt;/sup&gt;</code>.
                   </p>
                 </div>
               )}
@@ -3708,15 +3877,15 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                 placeholder="Tuliskan soal di sini (Mendukung simbol matematika, bilangan berpangkat, dan HTML)..."
               />
 
-              {/* Pratinjau Langsung Pangkat / Format Jika Menggunakan Tag <sup> atau <sub> */}
-              {(questionForm.question_text.includes('<sup>') || questionForm.question_text.includes('<sub>')) && (
+              {/* Pratinjau Langsung Pangkat / Format Jika Menggunakan Tag <sup>, <sub>, atau ^(a/b) */}
+              {(questionForm.question_text.includes('<sup>') || questionForm.question_text.includes('<sub>') || questionForm.question_text.includes('^(')) && (
                 <div className="mt-2 p-3 bg-slate-50 border border-slate-200 rounded-xl">
                   <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block mb-1">
                     Pratinjau Tampilan Soal:
                   </span>
                   <div
                     className="text-sm font-medium text-slate-800 whitespace-pre-wrap"
-                    dangerouslySetInnerHTML={{ __html: questionForm.question_text }}
+                    dangerouslySetInnerHTML={{ __html: formatMathHtml(questionForm.question_text) }}
                   />
                 </div>
               )}
@@ -3759,15 +3928,86 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                 <label className="block text-xs font-bold text-slate-700">Pilihan Jawaban & Kunci Jawaban Benar</label>
                 {['A', 'B', 'C', 'D', 'E'].map((label, idx) => {
                   const optVal = questionForm.options[idx] || '';
+                  const optImg = questionForm.option_images[idx] || '';
+                  const fullOptionVal = buildOptionHtml(optVal, optImg);
+                  const hasFractionOrSup = optVal.includes('<sup>') || optVal.includes('<sub>') || optVal.includes('^(');
                   return (
-                    <div key={label} className="flex items-center gap-2">
-                      <input type="radio" name="correct_answer_radio" checked={optVal !== '' && questionForm.correct === optVal} onChange={() => setQuestionForm({ ...questionForm, correct: optVal })} title="Tandai sebagai jawaban benar" className="w-4 h-4 text-emerald-600 focus:ring-emerald-500 shrink-0" required={idx === 0} />
-                      <span className="font-bold text-xs text-slate-500 w-5">{label}.</span>
-                      <input required={idx < 4} data-field={`option_${idx}`} onFocus={(e) => { lastFocusedFieldRef.current = e.currentTarget; }} className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" value={optVal} onChange={(e) => { const updated = [...questionForm.options]; const wasCorrect = questionForm.correct === updated[idx]; updated[idx] = e.target.value; setQuestionForm({ ...questionForm, options: updated, correct: wasCorrect ? e.target.value : questionForm.correct }); }} placeholder={`Opsi ${label}`} />
+                    <div key={label} className="space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="radio"
+                          name="correct_answer_radio"
+                          checked={fullOptionVal !== '' && questionForm.correct === fullOptionVal}
+                          onChange={() => setQuestionForm({ ...questionForm, correct: fullOptionVal })}
+                          title="Tandai sebagai jawaban benar"
+                          className="w-4 h-4 text-emerald-600 focus:ring-emerald-500 shrink-0"
+                          required={idx === 0}
+                        />
+                        <span className="font-bold text-xs text-slate-500 w-5">{label}.</span>
+                        <input
+                          required={idx < 4 && !optImg}
+                          data-field={`option_${idx}`}
+                          onFocus={(e) => { lastFocusedFieldRef.current = e.currentTarget; }}
+                          className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500"
+                          value={optVal}
+                          onChange={(e) => {
+                            const updated = [...questionForm.options];
+                            const oldFull = buildOptionHtml(updated[idx] || '', optImg);
+                            updated[idx] = e.target.value;
+                            const newFull = buildOptionHtml(e.target.value, optImg);
+                            const wasCorrect = questionForm.correct === oldFull;
+                            setQuestionForm({ ...questionForm, options: updated, correct: wasCorrect ? newFull : questionForm.correct });
+                          }}
+                          placeholder={`Opsi ${label} (mendukung pangkat pecahan: 2^(1/2) atau 2<sup>1/2</sup>)`}
+                        />
+                        <label
+                          title={`Sisipkan gambar pada Opsi ${label}`}
+                          className="px-2.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0 transition"
+                        >
+                          <ImageIcon size={14} />
+                          <span className="hidden sm:inline">Gambar</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => handleInsertOptionImageFile(idx, e)}
+                            disabled={isProcessingImage}
+                          />
+                        </label>
+                      </div>
+
+                      {(hasFractionOrSup || optImg) && (
+                        <div className="ml-11 p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex flex-wrap items-center justify-between gap-2">
+                          <div className="space-y-1.5">
+                            {hasFractionOrSup && (
+                              <div
+                                className="text-sm font-semibold text-slate-800"
+                                dangerouslySetInnerHTML={{ __html: formatMathHtml(optVal) }}
+                              />
+                            )}
+                            {optImg && (
+                              <img
+                                src={optImg}
+                                alt={`Gambar Opsi ${label}`}
+                                className="max-h-24 rounded-lg border border-slate-200 bg-white p-1 object-contain"
+                              />
+                            )}
+                          </div>
+                          {optImg && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveOptionImage(idx)}
+                              className="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs rounded-lg flex items-center gap-1 transition"
+                            >
+                              <Trash2 size={12} /> Hapus Gambar
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
-                <p className="text-[11px] text-slate-500">Klik lingkaran di sebelah kiri opsi untuk memilih kunci jawaban yang benar.</p>
+                <p className="text-[11px] text-slate-500">Klik lingkaran di sebelah kiri opsi untuk memilih kunci jawaban yang benar. Gunakan tombol <strong>x<sup>a/b</sup> Pangkat Pecahan</strong> di atas atau ketik <code>2^(1/2)</code>.</p>
               </div>
             )}
 
@@ -3776,39 +4016,88 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                 <label className="block text-xs font-bold text-slate-700">Pilihan Jawaban & Centang Semua Jawaban Benar</label>
                 {['A', 'B', 'C', 'D', 'E'].map((label, idx) => {
                   const optVal = questionForm.options[idx] || '';
-                  const isChecked = optVal !== '' && questionForm.correctMultiple.includes(optVal);
+                  const optImg = questionForm.option_images[idx] || '';
+                  const fullOptionVal = buildOptionHtml(optVal, optImg);
+                  const isChecked = fullOptionVal !== '' && questionForm.correctMultiple.includes(fullOptionVal);
+                  const hasFractionOrSup = optVal.includes('<sup>') || optVal.includes('<sub>') || optVal.includes('^(');
                   return (
-                    <div key={label} className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        disabled={!optVal.trim()}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setQuestionForm({ ...questionForm, correctMultiple: [...questionForm.correctMultiple, optVal] });
-                          } else {
-                            setQuestionForm({ ...questionForm, correctMultiple: questionForm.correctMultiple.filter((c) => c !== optVal) });
-                          }
-                        }}
-                        title="Centang jika opsi ini termasuk jawaban benar"
-                        className="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500 shrink-0"
-                      />
-                      <span className="font-bold text-xs text-slate-500 w-5">{label}.</span>
-                      <input
-                        required={idx < 4}
-                        data-field={`option_${idx}`}
-                        onFocus={(e) => { lastFocusedFieldRef.current = e.currentTarget; }}
-                        className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500"
-                        value={optVal}
-                        onChange={(e) => {
-                          const updated = [...questionForm.options];
-                          const oldVal = updated[idx];
-                          updated[idx] = e.target.value;
-                          const updatedCorrect = questionForm.correctMultiple.map((c) => (c === oldVal ? e.target.value : c)).filter(Boolean);
-                          setQuestionForm({ ...questionForm, options: updated, correctMultiple: updatedCorrect });
-                        }}
-                        placeholder={`Opsi ${label}`}
-                      />
+                    <div key={label} className="space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          disabled={!fullOptionVal}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setQuestionForm({ ...questionForm, correctMultiple: [...questionForm.correctMultiple, fullOptionVal] });
+                            } else {
+                              setQuestionForm({ ...questionForm, correctMultiple: questionForm.correctMultiple.filter((c) => c !== fullOptionVal) });
+                            }
+                          }}
+                          title="Centang jika opsi ini termasuk jawaban benar"
+                          className="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500 shrink-0"
+                        />
+                        <span className="font-bold text-xs text-slate-500 w-5">{label}.</span>
+                        <input
+                          required={idx < 4 && !optImg}
+                          data-field={`option_${idx}`}
+                          onFocus={(e) => { lastFocusedFieldRef.current = e.currentTarget; }}
+                          className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500"
+                          value={optVal}
+                          onChange={(e) => {
+                            const updated = [...questionForm.options];
+                            const oldFull = buildOptionHtml(updated[idx] || '', optImg);
+                            updated[idx] = e.target.value;
+                            const newFull = buildOptionHtml(e.target.value, optImg);
+                            const updatedCorrect = questionForm.correctMultiple.map((c) => (c === oldFull ? newFull : c)).filter(Boolean);
+                            setQuestionForm({ ...questionForm, options: updated, correctMultiple: updatedCorrect });
+                          }}
+                          placeholder={`Opsi ${label} (mendukung pangkat pecahan: 2^(1/2) atau 2<sup>1/2</sup>)`}
+                        />
+                        <label
+                          title={`Sisipkan gambar pada Opsi ${label}`}
+                          className="px-2.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0 transition"
+                        >
+                          <ImageIcon size={14} />
+                          <span className="hidden sm:inline">Gambar</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => handleInsertOptionImageFile(idx, e)}
+                            disabled={isProcessingImage}
+                          />
+                        </label>
+                      </div>
+
+                      {(hasFractionOrSup || optImg) && (
+                        <div className="ml-11 p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex flex-wrap items-center justify-between gap-2">
+                          <div className="space-y-1.5">
+                            {hasFractionOrSup && (
+                              <div
+                                className="text-sm font-semibold text-slate-800"
+                                dangerouslySetInnerHTML={{ __html: formatMathHtml(optVal) }}
+                              />
+                            )}
+                            {optImg && (
+                              <img
+                                src={optImg}
+                                alt={`Gambar Opsi ${label}`}
+                                className="max-h-24 rounded-lg border border-slate-200 bg-white p-1 object-contain"
+                              />
+                            )}
+                          </div>
+                          {optImg && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveOptionImage(idx)}
+                              className="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs rounded-lg flex items-center gap-1 transition"
+                            >
+                              <Trash2 size={12} /> Hapus Gambar
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -3980,7 +4269,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
 
                           <div
                             className="text-sm font-semibold text-slate-800 leading-relaxed [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-xl [&_img]:my-2"
-                            dangerouslySetInnerHTML={{ __html: eq.question_text }}
+                            dangerouslySetInnerHTML={{ __html: formatMathHtml(eq.question_text) }}
                           />
 
                           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
@@ -4068,7 +4357,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
           <div className="flex gap-3 justify-end"><button onClick={() => setAdminConfirm(null)} className="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold hover:bg-slate-200 transition">Batal</button><button onClick={async () => { if (adminConfirm?.action) await adminConfirm.action(); setAdminConfirm(null); }} className="px-5 py-2.5 rounded-xl bg-red-600 text-white font-bold hover:bg-red-700 shadow-md transition">Ya, Hapus</button></div>
         </Modal>
 
-        <Modal title="Informasi" isOpen={!!adminAlert} onClose={() => setAdminAlert(null)}>
+        <Modal title="Pemberitahuan" isOpen={!!adminAlert} onClose={() => setAdminAlert(null)}>
           <p className="mb-6 text-slate-700 font-medium leading-relaxed">{adminAlert}</p>
           <div className="flex justify-end"><button onClick={() => setAdminAlert(null)} className="px-6 py-2.5 rounded-xl bg-indigo-600 text-white font-bold hover:bg-indigo-700 transition">Mengerti</button></div>
         </Modal>
