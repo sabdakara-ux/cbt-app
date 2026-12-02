@@ -13,6 +13,7 @@ const supabase = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supa
 
 const AUTH_STORAGE_KEY = 'cbt_persisted_auth_v1';
 const MIN_EXAM_DURATION_SECONDS = 30 * 60;
+const AUTOSAVE_BASE_MS = 45000; // Perbaikan #3: Interval autosave 45 detik (+ jitter acak)
 
 const MATH_SYMBOL_GROUPS = [
   { label: 'Pangkat & Indeks', symbols: ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹', 'ⁿ', '⁻', '⁺', '⁽', '⁾', '⁄', '¹⁄₂', '¹⁄₃', '²⁄₃', '¹⁄₄', '³⁄₄', '¹⁄₅', '²⁄₅', '³⁄₅', '⁴⁄₅', '¹⁄₆', '⁵⁄₆', '¹⁄₈', '³⁄₈', '⁵⁄₈', '⁷⁄₈', 'ᵃ⁄ᵇ', '₀', '₁', '₂', '₃', '₄', '₅', 'ₙ'] },
@@ -237,14 +238,7 @@ export default function CBTApp() {
     else localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ view: nextView, currentUser: nextUser, session: nextSession }));
   }, []);
 
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) || 'null');
-      if (saved?.view === 'admin' && saved.currentUser) { setCurrentUser(saved.currentUser); setView('admin'); }
-      else if (saved?.view === 'exam' && saved.session) { setSession(saved.session); setView('exam'); }
-    } catch { localStorage.removeItem(AUTH_STORAGE_KEY); }
-  }, []);
-
+  // Perbaikan #2: fetchAllData hanya dijalankan saat Admin/Guru masuk dashboard (tidak pernah untuk Siswa)
   const fetchAllData = useCallback(async () => {
     if (!supabase) {
       setDbError('Konfigurasi Supabase belum ditemukan. Pastikan NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_ANON_KEY sudah diisi di .env.local.');
@@ -277,10 +271,41 @@ export default function CBTApp() {
     } finally { setIsInitializing(false); }
   }, []);
 
-  useEffect(() => { fetchAllData(); }, [fetchAllData]);
-
+  // Perbaikan #2: Inisialisasi ringan tanpa memuat seluruh tabel di halaman Login / Exam Siswa
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase) {
+      setDbError('Konfigurasi Supabase belum ditemukan. Pastikan NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_ANON_KEY sudah diisi di .env.local.');
+      setIsInitializing(false);
+      return;
+    }
+    try {
+      const saved = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) || 'null');
+      if (saved?.view === 'admin' && saved.currentUser) {
+        setCurrentUser(saved.currentUser);
+        setView('admin');
+      } else if (saved?.view === 'exam' && saved.session) {
+        setSession(saved.session);
+        setView('exam');
+        setIsInitializing(false);
+      } else {
+        setIsInitializing(false);
+      }
+    } catch {
+      localStorage.removeItem(AUTH_STORAGE_KEY);
+      setIsInitializing(false);
+    }
+  }, []);
+
+  // Muat seluruh database hanya ketika masuk ke mode Admin/Guru
+  useEffect(() => {
+    if (view === 'admin') {
+      fetchAllData();
+    }
+  }, [view, fetchAllData]);
+
+  // Perbaikan #1: Aktifkan langganan Realtime khusus untuk Admin/Guru saja (hemat >95% beban Realtime)
+  useEffect(() => {
+    if (!supabase || view !== 'admin') return;
     const channel = supabase.channel('realtime-exam-sessions')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'exam_sessions' }, (payload) => {
         if (payload.eventType === 'INSERT') {
@@ -294,7 +319,7 @@ export default function CBTApp() {
         }
       }).subscribe();
     return () => { supabase.removeChannel(channel); };
-  }, []);
+  }, [view]);
 
   if (isInitializing) {
     return (
@@ -311,15 +336,17 @@ export default function CBTApp() {
 
       {view === 'login' && (
         <LoginView
-          subjects={subjects} students={students} teachers={teachers}
           onStudentLogin={(sess: any) => { setSession(sess); setView('exam'); persistAuth('exam', null, sess); }}
-          onAdminLogin={() => { const u = { role: 'admin' }; setCurrentUser(u); fetchAllData(); setView('admin'); persistAuth('admin', u, null); }}
-          onTeacherLogin={(t: any) => { const u = { role: 'teacher', ...t }; setCurrentUser(u); fetchAllData(); setView('admin'); persistAuth('admin', u, null); }}
+          onAdminLogin={() => { const u = { role: 'admin' }; setIsInitializing(true); setCurrentUser(u); setView('admin'); persistAuth('admin', u, null); }}
+          onTeacherLogin={(t: any) => { const u = { role: 'teacher', ...t }; setIsInitializing(true); setCurrentUser(u); setView('admin'); persistAuth('admin', u, null); }}
         />
       )}
 
       {view === 'exam' && (
-        <ExamView session={session} onFinish={() => { setSession(null); fetchAllData(); setView('login'); persistAuth('login', null, null); }} />
+        <ExamView
+          session={session}
+          onFinish={() => { setSession(null); setView('login'); persistAuth('login', null, null); }}
+        />
       )}
 
       {view === 'admin' && (
@@ -338,7 +365,7 @@ export default function CBTApp() {
 // ==========================================
 // 4. LOGIN VIEW
 // ==========================================
-function LoginView({ subjects, students, teachers, onStudentLogin, onAdminLogin, onTeacherLogin }: any) {
+function LoginView({ onStudentLogin, onAdminLogin, onTeacherLogin }: any) {
   const [loginType, setLoginType] = useState<'student' | 'teacher' | 'admin'>('student');
   const [nis, setNis] = useState('');
   const [name, setName] = useState('');
@@ -357,9 +384,24 @@ function LoginView({ subjects, students, teachers, onStudentLogin, onAdminLogin,
         if (username === 'admin' && password === 'admin') onAdminLogin();
         else setError('Username atau password admin salah!');
       } else if (loginType === 'teacher') {
-        const teacher = teachers.find((t: any) => t.username === username && t.password === password);
-        if (teacher) onTeacherLogin(teacher);
-        else setError('Username atau password guru salah!');
+        if (!supabase) { setError('Koneksi database Supabase belum siap.'); return; }
+        const { data: teacherData, error: teacherErr } = await supabase
+          .from('teachers')
+          .select('*')
+          .eq('username', username.trim())
+          .eq('password', password)
+          .maybeSingle();
+        if (teacherErr || !teacherData) {
+          setError('Username atau password guru salah!');
+          return;
+        }
+        onTeacherLogin({
+          id: teacherData.id,
+          username: teacherData.username,
+          password: teacherData.password,
+          name: teacherData.name,
+          subjectIds: teacherData.subject_ids || []
+        });
       } else {
         if (!supabase) { setError('Koneksi database Supabase belum siap.'); return; }
         const { data: examData, error: examErr } = await supabase.from('exams').select('*').eq('token', token.toUpperCase()).eq('is_active', true).maybeSingle();
@@ -380,14 +422,20 @@ function LoginView({ subjects, students, teachers, onStudentLogin, onAdminLogin,
           if (examData.end_time && curTime > endStr) { setError(`Waktu jadwal ujian telah berakhir! Batas pengerjaan sampai pukul ${endStr} (${fmtDate}).`); return; }
         }
 
-        const { data: existingSession } = await supabase.from('exam_sessions').select('*').eq('exam_id', examData.id).eq('nis', nis.trim()).maybeSingle();
+        const [existingSessionRes, subjectRes, studentRes] = await Promise.all([
+          supabase.from('exam_sessions').select('*').eq('exam_id', examData.id).eq('nis', nis.trim()).maybeSingle(),
+          supabase.from('subjects').select('name').eq('id', examData.subject_id).maybeSingle(),
+          supabase.from('students').select('classes(name)').eq('nis', nis.trim()).maybeSingle()
+        ]);
+
+        const existingSession = existingSessionRes.data;
         if (existingSession && ['completed', 'locked'].includes(existingSession.status)) {
           setError('Anda sudah menyelesaikan atau terkunci dari ujian ini! Silakan hubungi Guru/Admin.');
           return;
         }
 
-        const subject = subjects.find((s: any) => s.id === examData.subject_id);
-        const resolvedClassName = students.find((s: any) => s.nis === nis.trim())?.className || 'Umum';
+        const subjectName = subjectRes.data?.name || 'Mata Pelajaran';
+        const resolvedClassName = (studentRes.data as any)?.classes?.name || 'Umum';
         let activeSessionId = existingSession?.id;
         let startedAtMs = existingSession?.started_at ? new Date(existingSession.started_at).getTime() : Date.now();
 
@@ -410,7 +458,7 @@ function LoginView({ subjects, students, teachers, onStudentLogin, onAdminLogin,
         onStudentLogin({
           sessionId: activeSessionId, examId: examData.id, subjectId: examData.subject_id,
           nis: nis.trim(), name: name.trim(), className: resolvedClassName,
-          examTitle: examData.title, subjectName: subject?.name || 'Mata Pelajaran',
+          examTitle: examData.title, subjectName,
           duration: examData.duration_minutes, startedAt: startedAtMs, endTime,
           initialAnswers: existingSession?.answers || {}, initialViolations: existingSession?.violations || 0
         });
@@ -531,6 +579,14 @@ function ExamView({ session, onFinish }: any) {
   const [confirmModal, setConfirmModal] = useState(false);
   const [alertModal, setAlertModal] = useState<{ title: string; message: string; onClose?: () => void } | null>(null);
 
+  const hasUnsavedChangesRef = useRef(false);
+  const isSyncingRef = useRef(false);
+  const answersRef = useRef<Record<string, any>>(session.initialAnswers || {});
+  const violationsRef = useRef<number>(session.initialViolations || 0);
+
+  useEffect(() => { answersRef.current = answers; }, [answers]);
+  useEffect(() => { violationsRef.current = violations; }, [violations]);
+
   useEffect(() => {
     const loadQuestions = async () => {
       if (!supabase) return;
@@ -552,7 +608,10 @@ function ExamView({ session, onFinish }: any) {
       if (!error && data) setQuestions(shuffleArraySeeded(data, session.nis));
 
       const localAns = localStorage.getItem(`cbt_ans_${session.sessionId}`);
-      setAnswers(localAns ? { ...(latestSession.answers || {}), ...JSON.parse(localAns) } : (latestSession.answers || {}));
+      const mergedAnswers = localAns ? { ...(latestSession.answers || {}), ...JSON.parse(localAns) } : (latestSession.answers || {});
+      setAnswers(mergedAnswers);
+      answersRef.current = mergedAnswers;
+      if (localAns) hasUnsavedChangesRef.current = true;
       setLoading(false);
     };
     loadQuestions();
@@ -565,18 +624,32 @@ function ExamView({ session, onFinish }: any) {
     return () => clearInterval(id);
   }, [startedAtMs]);
 
-  const syncToSupabase = useCallback(async (currentAnswers: Record<string, any>, currentViolations: number, statusOverride?: string) => {
+  const syncToSupabase = useCallback(async (currentAnswers: Record<string, any>, currentViolations: number, statusOverride?: string, force = false) => {
     if (!supabase) return;
+    if (!force && !statusOverride && !hasUnsavedChangesRef.current) return;
+    if (isSyncingRef.current && !statusOverride) return;
+
+    isSyncingRef.current = true;
     setSyncStatus('Menyimpan...');
-    const payload: any = { answers: currentAnswers, violations: currentViolations, ...(statusOverride ? { status: statusOverride } : {}) };
-    const { error } = await supabase.from('exam_sessions').update(payload).eq('id', session.sessionId);
-    setSyncStatus(error ? 'Offline' : 'Tersimpan');
+    try {
+      const payload: any = { answers: currentAnswers, violations: currentViolations, ...(statusOverride ? { status: statusOverride } : {}) };
+      const { error } = await supabase.from('exam_sessions').update(payload).eq('id', session.sessionId);
+      if (error) {
+        setSyncStatus('Offline');
+      } else {
+        hasUnsavedChangesRef.current = false;
+        setSyncStatus('Tersimpan');
+      }
+    } finally {
+      isSyncingRef.current = false;
+    }
   }, [session.sessionId]);
 
   const submitExam = useCallback(async (silent = false) => {
     setIsLocked(true);
     setSyncStatus('Menyimpan...');
     localStorage.removeItem(`cbt_ans_${session.sessionId}`);
+    const finalAnswers = answersRef.current;
 
     let score = 0;
     if (supabase) {
@@ -584,28 +657,30 @@ function ExamView({ session, onFinish }: any) {
       if (qWithKeys) {
         const objQs = qWithKeys.filter((q: any) => q.question_type !== 'essay');
         if (objQs.length > 0) {
-          const earned = objQs.reduce((acc: number, q: any) => acc + evaluateObjectiveQuestion(q, answers[q.id]), 0);
+          const earned = objQs.reduce((acc: number, q: any) => acc + evaluateObjectiveQuestion(q, finalAnswers[q.id]), 0);
           score = Math.round((earned / objQs.length) * 100);
         }
       }
-      await supabase.from('exam_sessions').update({ answers, status: silent ? 'locked' : 'completed', score }).eq('id', session.sessionId);
+      await supabase.from('exam_sessions').update({ answers: finalAnswers, status: silent ? 'locked' : 'completed', score }).eq('id', session.sessionId);
+      hasUnsavedChangesRef.current = false;
     }
 
     if (!silent) setAlertModal({ title: 'Berhasil', message: 'Ujian Selesai. Seluruh jawaban Anda telah berhasil disinkronisasi ke server.', onClose: () => onFinish() });
     else onFinish();
-  }, [answers, onFinish, session.sessionId, session.subjectId]);
+  }, [onFinish, session.sessionId, session.subjectId]);
 
   useEffect(() => {
     const handleViolation = () => {
       if (isLocked) return;
       setViolations((prev: number) => {
         const newV = prev + 1;
+        violationsRef.current = newV;
         if (newV >= 3) {
           setIsLocked(true);
-          syncToSupabase(answers, newV, 'locked');
+          syncToSupabase(answersRef.current, newV, 'locked', true);
           setAlertModal({ title: 'Ujian Terkunci', message: 'Ujian Anda dikunci karena terlalu banyak pelanggaran (pindah tab). Ujian diselesaikan.', onClose: () => submitExam(true) });
         } else {
-          syncToSupabase(answers, newV);
+          syncToSupabase(answersRef.current, newV, undefined, true);
           setAlertModal({ title: 'PELANGGARAN TERDETEKSI!', message: `Dilarang berpindah tab/aplikasi! Ini peringatan ke ${newV} dari 3.` });
         }
         return newV;
@@ -623,7 +698,7 @@ function ExamView({ session, onFinish }: any) {
       document.removeEventListener('contextmenu', preventCopy);
       document.removeEventListener('copy', preventCopy);
     };
-  }, [isLocked, answers, syncToSupabase, submitExam]);
+  }, [isLocked, syncToSupabase, submitExam]);
 
   useEffect(() => {
     if (timeLeft <= 0) { submitExam(); return; }
@@ -632,16 +707,22 @@ function ExamView({ session, onFinish }: any) {
   }, [timeLeft, submitExam]);
 
   useEffect(() => {
+    const jitteredIntervalMs = AUTOSAVE_BASE_MS + Math.floor(Math.random() * 5000);
     const id = setInterval(() => {
-      if (!isLocked) { localStorage.setItem(`cbt_ans_${session.sessionId}`, JSON.stringify(answers)); syncToSupabase(answers, violations); }
-    }, 20000);
+      if (!isLocked && hasUnsavedChangesRef.current) {
+        localStorage.setItem(`cbt_ans_${session.sessionId}`, JSON.stringify(answersRef.current));
+        syncToSupabase(answersRef.current, violationsRef.current);
+      }
+    }, jitteredIntervalMs);
     return () => clearInterval(id);
-  }, [answers, violations, isLocked, session.sessionId, syncToSupabase]);
+  }, [isLocked, session.sessionId, syncToSupabase]);
 
   const handleAnswerChange = (qId: string, value: any) => {
     if (isLocked) return;
     setAnswers((prev) => {
       const next = { ...prev, [qId]: value };
+      answersRef.current = next;
+      hasUnsavedChangesRef.current = true;
       localStorage.setItem(`cbt_ans_${session.sessionId}`, JSON.stringify(next));
       setSyncStatus('Offline');
       return next;
@@ -675,7 +756,7 @@ function ExamView({ session, onFinish }: any) {
           <div className="flex items-center text-red-600 bg-red-50 px-3 py-1.5 rounded-lg border border-red-100 font-mono font-bold text-lg shadow-inner">
             <Clock size={20} className="mr-2" /> {formatTime(timeLeft)}
           </div>
-          <button onClick={() => syncToSupabase(answers, violations)} title="Klik untuk sinkronisasi manual" className={`hidden md:flex text-xs px-3 py-1.5 rounded-full items-center font-bold cursor-pointer ${syncStatus === 'Tersimpan' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+          <button onClick={() => syncToSupabase(answers, violations, undefined, true)} title="Klik untuk sinkronisasi manual" className={`hidden md:flex text-xs px-3 py-1.5 rounded-full items-center font-bold cursor-pointer ${syncStatus === 'Tersimpan' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
             <Save size={14} className="mr-1.5" /> {syncStatus}
           </button>
           <div className={`hidden sm:flex text-xs px-3 py-1.5 rounded-full border font-bold ${violations > 0 ? 'border-red-400 text-red-600 bg-red-50' : 'border-slate-200 text-slate-500 bg-slate-50'}`}>
@@ -700,7 +781,7 @@ function ExamView({ session, onFinish }: any) {
               </div>
 
               <div className="prose max-w-none mb-8">
-                <div className="whitespace-pre-wrap text-xl font-medium leading-relaxed text-slate-800 [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-xl [&_img]:my-3 [&_img]:border [&_img]:border-slate-200 [&_sup]:text-sm [&_sub]:text-sm" dangerouslySetInnerHTML={{ __html: formatMathHtml(currentQ.question_text) }} />
+                <div className="whitespace-pre-wrap text-xl font-medium leading-loose text-slate-800 [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-xl [&_img]:my-3 [&_img]:border [&_img]:border-slate-200 [&_sup]:text-sm [&_sub]:text-sm [&_u]:underline [&_u]:underline-offset-[6px] [&_u]:decoration-2" dangerouslySetInnerHTML={{ __html: formatMathHtml(currentQ.question_text) }} />
               </div>
 
               <div className="mt-4">
@@ -722,7 +803,7 @@ function ExamView({ session, onFinish }: any) {
                             onChange={() => handleAnswerChange(currentQ.id, isComplex ? (isChecked ? selectedList.filter((x) => x !== opt) : [...selectedList, opt]) : opt)}
                             className={`w-5 h-5 mt-1 text-indigo-600 focus:ring-indigo-500 shrink-0 ${isComplex ? 'rounded' : ''}`}
                           />
-                          <span className="ml-4 text-slate-700 font-medium text-lg [&_img]:max-w-xs [&_img]:max-h-48 [&_img]:rounded-xl [&_img]:mt-2 [&_img]:border [&_img]:border-slate-200 [&_sup]:text-xs [&_sub]:text-xs" dangerouslySetInnerHTML={{ __html: formatMathHtml(opt) }} />
+                          <span className="ml-4 text-slate-700 font-medium text-lg leading-relaxed [&_img]:max-w-xs [&_img]:max-h-48 [&_img]:rounded-xl [&_img]:mt-2 [&_img]:border [&_img]:border-slate-200 [&_sup]:text-xs [&_sub]:text-xs [&_u]:underline [&_u]:underline-offset-[6px] [&_u]:decoration-2" dangerouslySetInnerHTML={{ __html: formatMathHtml(opt) }} />
                         </label>
                       );
                     })}
@@ -739,12 +820,12 @@ function ExamView({ session, onFinish }: any) {
                       <p className="text-xs font-bold text-indigo-600 uppercase tracking-wide mb-2">Pasangkan setiap pernyataan di sebelah kiri dengan jawaban yang sesuai di sebelah kanan:</p>
                       {leftItems.map((leftText: string, idx: number) => {
                         const selectedRightRaw = currentMap[leftText] || '';
-                        const hasRich = Boolean(extractOptionParts(selectedRightRaw).image) || /<(sup|sub)>|\^\(/.test(selectedRightRaw);
+                        const hasRich = Boolean(extractOptionParts(selectedRightRaw).image) || /<(sup|sub|u)>|\^\(/.test(selectedRightRaw);
                         return (
                           <div key={idx} className="flex flex-col sm:flex-row sm:items-start gap-3 p-4 border-2 border-slate-200 rounded-2xl bg-slate-50/50">
                             <div className="flex-1 font-semibold text-slate-800 text-base flex items-start gap-2">
                               <span className="inline-block w-6 text-indigo-600 font-extrabold shrink-0">{idx + 1}.</span>
-                              <div className="flex-1 [&_img]:max-w-xs [&_img]:max-h-44 [&_img]:rounded-xl [&_img]:mt-2 [&_img]:border [&_img]:border-slate-200 [&_sup]:text-xs [&_sub]:text-xs" dangerouslySetInnerHTML={{ __html: formatMathHtml(leftText) }} />
+                              <div className="flex-1 leading-relaxed [&_img]:max-w-xs [&_img]:max-h-44 [&_img]:rounded-xl [&_img]:mt-2 [&_img]:border [&_img]:border-slate-200 [&_sup]:text-xs [&_sub]:text-xs [&_u]:underline [&_u]:underline-offset-[6px] [&_u]:decoration-2" dangerouslySetInnerHTML={{ __html: formatMathHtml(leftText) }} />
                             </div>
                             <div className="sm:w-1/2 space-y-2">
                               <select className="w-full p-3 bg-white border-2 border-slate-200 rounded-xl font-medium text-slate-700 focus:border-indigo-500 outline-none transition" value={selectedRightRaw} onChange={(e) => handleAnswerChange(currentQ.id, { ...currentMap, [leftText]: e.target.value })}>
@@ -754,7 +835,7 @@ function ExamView({ session, onFinish }: any) {
                                 ))}
                               </select>
                               {selectedRightRaw && hasRich && (
-                                <div className="p-2.5 bg-white border border-indigo-100 rounded-xl text-sm font-semibold text-slate-800 [&_img]:max-w-[200px] [&_img]:max-h-36 [&_img]:rounded-lg [&_img]:mt-1.5 [&_img]:border [&_img]:border-slate-200 [&_sup]:text-xs [&_sub]:text-xs" dangerouslySetInnerHTML={{ __html: formatMathHtml(selectedRightRaw) }} />
+                                <div className="p-2.5 bg-white border border-indigo-100 rounded-xl text-sm font-semibold text-slate-800 leading-relaxed [&_img]:max-w-[200px] [&_img]:max-h-36 [&_img]:rounded-lg [&_img]:mt-1.5 [&_img]:border [&_img]:border-slate-200 [&_sup]:text-xs [&_sub]:text-xs [&_u]:underline [&_u]:underline-offset-[6px] [&_u]:decoration-2" dangerouslySetInnerHTML={{ __html: formatMathHtml(selectedRightRaw) }} />
                               )}
                             </div>
                           </div>
@@ -777,10 +858,10 @@ function ExamView({ session, onFinish }: any) {
                           <button key={sym} type="button" onClick={() => handleAnswerChange(currentQ.id, `${val}${sym}`)} className="min-w-[30px] h-7 px-2 bg-white hover:bg-indigo-600 hover:text-white text-slate-700 border border-slate-200 rounded-lg font-bold text-xs transition">{sym}</button>
                         ))}
                       </div>
-                      {/<(sup|sub)>|\^\(/.test(val) && (
+                      {/<(sup|sub|u)>|\^\(/.test(val) && (
                         <div className="p-3 bg-indigo-50/50 border border-indigo-100 rounded-xl">
                           <span className="text-[10px] font-extrabold text-indigo-600 uppercase tracking-wider block mb-0.5">Pratinjau Jawaban Anda:</span>
-                          <div className="text-base font-bold text-slate-800 [&_sup]:text-xs [&_sub]:text-xs" dangerouslySetInnerHTML={{ __html: formatMathHtml(val) }} />
+                          <div className="text-base font-bold text-slate-800 [&_sup]:text-xs [&_sub]:text-xs [&_u]:underline [&_u]:underline-offset-[6px] [&_u]:decoration-2" dangerouslySetInnerHTML={{ __html: formatMathHtml(val) }} />
                         </div>
                       )}
                     </div>
@@ -793,7 +874,16 @@ function ExamView({ session, onFinish }: any) {
               </div>
 
               <div className="mt-12 flex flex-wrap items-center justify-between gap-3 pt-6 border-t border-slate-100">
-                <button onClick={() => { syncToSupabase(answers, violations); setCurrentIndex(Math.max(0, currentIndex - 1)); }} disabled={currentIndex === 0} className="px-6 py-3 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 font-bold transition disabled:opacity-40">Sebelumnya</button>
+                <button
+                  onClick={() => {
+                    if (hasUnsavedChangesRef.current) syncToSupabase(answers, violations);
+                    setCurrentIndex(Math.max(0, currentIndex - 1));
+                  }}
+                  disabled={currentIndex === 0}
+                  className="px-6 py-3 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 font-bold transition disabled:opacity-40"
+                >
+                  Sebelumnya
+                </button>
                 {currentIndex === questions.length - 1 ? (
                   <button
                     type="button"
@@ -805,7 +895,15 @@ function ExamView({ session, onFinish }: any) {
                     <span>{canFinishNow ? 'Selesai Ujian' : `Selesai Ujian (${formatShortWait(finishWaitLeft)})`}</span>
                   </button>
                 ) : (
-                  <button onClick={() => { syncToSupabase(answers, violations); setCurrentIndex(Math.min(questions.length - 1, currentIndex + 1)); }} className="px-8 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-lg shadow-indigo-200 transition">Selanjutnya</button>
+                  <button
+                    onClick={() => {
+                      if (hasUnsavedChangesRef.current) syncToSupabase(answers, violations);
+                      setCurrentIndex(Math.min(questions.length - 1, currentIndex + 1));
+                    }}
+                    className="px-8 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-lg shadow-indigo-200 transition"
+                  >
+                    Selanjutnya
+                  </button>
                 )}
               </div>
             </div>
@@ -985,7 +1083,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
     });
   };
 
-  // Unified Active Field Text Insertion (Symbols & Sup/Sub Tags)
+  // Unified Active Field Text Insertion (Symbols & Sup/Sub/Underline Tags)
   const modifyActiveField = (transform: (val: string, start: number, end: number) => { nextVal: string; cursorStart: number; cursorEnd?: number }) => {
     const target = lastFocusedFieldRef.current || questionTextareaRef.current;
     if (!target) {
@@ -1019,7 +1117,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
     });
   };
 
-  const handleWrapTag = (tag: 'sup' | 'sub', isFrac = false) =>
+  const handleWrapTag = (tag: 'sup' | 'sub' | 'u', isFrac = false) =>
     modifyActiveField((val, start, end) => {
       const sel = val.substring(start, end);
       const inner = sel || (isFrac ? '1/2' : '');
@@ -1626,17 +1724,17 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                           <tr key={q.id} className="hover:bg-slate-50 transition">
                             <td className="px-6 py-4 font-semibold">{idx + 1}</td>
                             <td className="px-6 py-4">
-                              <div className="line-clamp-2 font-medium text-slate-800" dangerouslySetInnerHTML={{ __html: formatMathHtml(previewText) || (previewImages.length ? '<em>(Soal Gambar)</em>' : '') }} />
+                              <div className="line-clamp-2 font-medium text-slate-800 leading-relaxed [&_u]:underline [&_u]:underline-offset-[5px] [&_u]:decoration-2" dangerouslySetInnerHTML={{ __html: formatMathHtml(previewText) || (previewImages.length ? '<em>(Soal Gambar)</em>' : '') }} />
                               {previewImages.length > 0 && <span className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md mt-1 mr-2"><ImageIcon size={12} /> {previewImages.length} Gambar</span>}
                               {singleKeyParts && (
                                 <span className="text-xs text-emerald-600 font-bold mt-1 inline-flex items-center gap-1">
-                                  Kunci: <span dangerouslySetInnerHTML={{ __html: formatMathHtml(singleKeyParts.text) || '' }} />
+                                  Kunci: <span className="[&_u]:underline [&_u]:underline-offset-[4px]" dangerouslySetInnerHTML={{ __html: formatMathHtml(singleKeyParts.text) || '' }} />
                                   {singleKeyParts.image && <span className="inline-flex items-center gap-0.5 text-[11px] bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded"><ImageIcon size={11} /> Gambar</span>}
                                 </span>
                               )}
                               {q.question_type === 'complex_multiple_choice' && Array.isArray(q.answer_key?.correct) && q.answer_key.correct.length > 0 && (
                                 <span className="text-xs text-emerald-600 font-bold mt-1 inline-block">
-                                  Kunci: <span dangerouslySetInnerHTML={{ __html: q.answer_key.correct.map((c: string) => extractOptionParts(c).text ? formatMathHtml(extractOptionParts(c).text) : '[Gambar]').join(', ') }} />
+                                  Kunci: <span className="[&_u]:underline [&_u]:underline-offset-[4px]" dangerouslySetInnerHTML={{ __html: q.answer_key.correct.map((c: string) => extractOptionParts(c).text ? formatMathHtml(extractOptionParts(c).text) : '[Gambar]').join(', ') }} />
                                 </span>
                               )}
                               {matchingEntries.length > 0 && (
@@ -2193,6 +2291,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
               <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                 <label className="block text-xs font-bold text-slate-700">Pertanyaan / Teks Soal</label>
                 <div className="flex flex-wrap items-center gap-1.5">
+                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => handleWrapTag('u')} title="Beri Garis Bawah pada teks yang diblok (rapi untuk teks Arab berharakat)" className="px-2.5 py-1 bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-700 rounded-lg text-xs font-extrabold border border-slate-200 transition"><span className="underline underline-offset-2 decoration-2">U</span> Garis Bawah</button>
                   <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => handleWrapTag('sup')} title="Buat Bilangan Berpangkat pada soal atau pilihan jawaban" className="px-2.5 py-1 bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-700 rounded-lg text-xs font-extrabold border border-slate-200 transition">x<sup>n</sup> Pangkat</button>
                   <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => handleWrapTag('sup', true)} title="Sisipkan Pangkat Pecahan" className="px-2.5 py-1 bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-700 rounded-lg text-xs font-extrabold border border-slate-200 transition">x<sup>a/b</sup> Pangkat Pecahan</button>
                   <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => handleWrapTag('sub')} title="Buat Indeks Bawah / Subscript" className="px-2.5 py-1 bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-700 rounded-lg text-xs font-extrabold border border-slate-200 transition">x<sub>n</sub> Indeks</button>
@@ -2230,12 +2329,12 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                 </div>
               )}
 
-              <textarea ref={questionTextareaRef} data-field="question_text" onFocus={(e) => { lastFocusedFieldRef.current = e.currentTarget; }} required={!questionForm.question_images.length} rows={4} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500 focus:bg-white transition" value={questionForm.question_text} onChange={(e) => setQuestionForm({ ...questionForm, question_text: e.target.value })} placeholder="Tuliskan soal di sini (Mendukung simbol matematika, bilangan berpangkat, dan HTML)..." />
+              <textarea ref={questionTextareaRef} data-field="question_text" onFocus={(e) => { lastFocusedFieldRef.current = e.currentTarget; }} required={!questionForm.question_images.length} rows={4} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500 focus:bg-white transition" value={questionForm.question_text} onChange={(e) => setQuestionForm({ ...questionForm, question_text: e.target.value })} placeholder="Tuliskan soal di sini " />
 
-              {/<(sup|sub)>|\^\(/.test(questionForm.question_text) && (
+              {/<(sup|sub|u)>|\^\(/.test(questionForm.question_text) && (
                 <div className="mt-2 p-3 bg-slate-50 border border-slate-200 rounded-xl">
                   <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block mb-1">Pratinjau Tampilan Soal:</span>
-                  <div className="text-sm font-medium text-slate-800 whitespace-pre-wrap" dangerouslySetInnerHTML={{ __html: formatMathHtml(questionForm.question_text) }} />
+                  <div className="text-base font-medium text-slate-800 whitespace-pre-wrap leading-loose [&_u]:underline [&_u]:underline-offset-[6px] [&_u]:decoration-2" dangerouslySetInnerHTML={{ __html: formatMathHtml(questionForm.question_text) }} />
                 </div>
               )}
 
@@ -2264,7 +2363,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                     const optImg = questionForm.option_images[idx] || '';
                     const fullOptionVal = buildOptionHtml(optVal, optImg);
                     const isChecked = fullOptionVal !== '' && (isComplex ? questionForm.correctMultiple.includes(fullOptionVal) : questionForm.correct === fullOptionVal);
-                    const hasPreview = Boolean(optImg) || /<(sup|sub)>|\^\(/.test(optVal);
+                    const hasPreview = Boolean(optImg) || /<(sup|sub|u)>|\^\(/.test(optVal);
                     return (
                       <div key={label} className="space-y-1.5">
                         <div className="flex items-center gap-2">
@@ -2288,7 +2387,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                             className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500"
                             value={optVal}
                             onChange={(e) => updateOptionField(idx, e.target.value, optImg)}
-                            placeholder={`Opsi ${label} (mendukung pangkat pecahan: 2^(1/2) atau 2<sup>1/2</sup>)`}
+                            placeholder={`Opsi ${label}`}
                           />
                           <label className="px-2.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0 transition">
                             <ImageIcon size={14} /><span className="hidden sm:inline">Gambar</span>
@@ -2298,7 +2397,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                         {hasPreview && (
                           <div className="ml-11 p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex flex-wrap items-center justify-between gap-2">
                             <div className="space-y-1.5">
-                              {/<(sup|sub)>|\^\(/.test(optVal) && <div className="text-sm font-semibold text-slate-800" dangerouslySetInnerHTML={{ __html: formatMathHtml(optVal) }} />}
+                              {/<(sup|sub|u)>|\^\(/.test(optVal) && <div className="text-sm font-semibold text-slate-800 leading-relaxed [&_u]:underline [&_u]:underline-offset-[6px] [&_u]:decoration-2" dangerouslySetInnerHTML={{ __html: formatMathHtml(optVal) }} />}
                               {optImg && <img src={optImg} alt={`Gambar Opsi ${label}`} className="max-h-24 rounded-lg border border-slate-200 bg-white p-1 object-contain" />}
                             </div>
                             {optImg && <button type="button" onClick={() => updateOptionField(idx, optVal, '')} className="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs rounded-lg flex items-center gap-1 transition"><Trash2 size={12} /> Hapus Gambar</button>}
@@ -2307,7 +2406,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                       </div>
                     );
                   })}
-                  <p className="text-[11px] text-slate-500">{isComplex ? 'Centang kotak di sebelah kiri pada semua opsi yang benar (bisa lebih dari satu).' : 'Klik lingkaran di sebelah kiri opsi untuk memilih kunci jawaban yang benar. Gunakan tombol x^a/b Pangkat Pecahan di atas atau ketik 2^(1/2).'}</p>
+                  <p className="text-[11px] text-slate-500">{isComplex ? 'Centang kotak di sebelah kiri pada semua opsi yang benar (bisa lebih dari satu).' : 'Klik lingkaran di sebelah kiri opsi untuk memilih kunci jawaban yang benar. Blok teks Arab lalu klik tombol U Garis Bawah untuk menggarisbawahi.'}</p>
                 </div>
               );
             })()}
@@ -2319,7 +2418,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                   <button type="button" onClick={() => setQuestionForm({ ...questionForm, pairs: [...questionForm.pairs, { left: '', leftImage: '', right: '', rightImage: '' }] })} className="text-xs font-bold text-indigo-600 hover:text-indigo-800">+ Tambah Baris</button>
                 </div>
                 {questionForm.pairs.map((pair, idx) => {
-                  const hasPrev = Boolean(pair.leftImage || pair.rightImage) || /<(sup|sub)>|\^\(/.test(pair.left + pair.right);
+                  const hasPrev = Boolean(pair.leftImage || pair.rightImage) || /<(sup|sub|u)>|\^\(/.test(pair.left + pair.right);
                   return (
                     <div key={idx} className="p-3 bg-slate-50/70 border border-slate-200 rounded-2xl space-y-2">
                       <div className="flex flex-col sm:flex-row sm:items-center gap-2">
@@ -2343,7 +2442,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                           {(['left', 'right'] as const).map((side) => (
                             <div key={side} className="p-2 bg-white border border-slate-200 rounded-xl text-xs">
                               <span className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Pratinjau {side === 'left' ? 'Kiri' : 'Kanan'}:</span>
-                              {pair[side] && <div className="font-semibold text-slate-800" dangerouslySetInnerHTML={{ __html: formatMathHtml(pair[side]) }} />}
+                              {pair[side] && <div className="font-semibold text-slate-800 leading-relaxed [&_u]:underline [&_u]:underline-offset-[6px] [&_u]:decoration-2" dangerouslySetInnerHTML={{ __html: formatMathHtml(pair[side]) }} />}
                               {pair[`${side}Image`] && (
                                 <div className="mt-1 flex items-center gap-2">
                                   <img src={pair[`${side}Image`]} alt="" className="max-h-20 rounded border border-slate-200 object-contain" />
@@ -2371,10 +2470,10 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                     <input type="file" accept="image/*" className="hidden" disabled={isProcessingImage} onChange={(e) => handleImageUpload(e, (url) => setQuestionForm((p) => ({ ...p, shortAnswerImage: url })))} />
                   </label>
                 </div>
-                {(Boolean(questionForm.shortAnswerImage) || /<(sup|sub)>|\^\(/.test(questionForm.shortAnswer)) && (
+                {(Boolean(questionForm.shortAnswerImage) || /<(sup|sub|u)>|\^\(/.test(questionForm.shortAnswer)) && (
                   <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex flex-wrap items-center justify-between gap-2">
                     <div className="space-y-1.5">
-                      {questionForm.shortAnswer && <div className="text-sm font-semibold text-slate-800" dangerouslySetInnerHTML={{ __html: formatMathHtml(questionForm.shortAnswer) }} />}
+                      {questionForm.shortAnswer && <div className="text-sm font-semibold text-slate-800 leading-relaxed [&_u]:underline [&_u]:underline-offset-[6px] [&_u]:decoration-2" dangerouslySetInnerHTML={{ __html: formatMathHtml(questionForm.shortAnswer) }} />}
                       {questionForm.shortAnswerImage && <img src={questionForm.shortAnswerImage} alt="Gambar Kunci" className="max-h-24 rounded-lg border border-slate-200 bg-white p-1 object-contain" />}
                     </div>
                     {questionForm.shortAnswerImage && <button type="button" onClick={() => setQuestionForm({ ...questionForm, shortAnswerImage: '' })} className="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs rounded-lg flex items-center gap-1 transition"><Trash2 size={12} /> Hapus Gambar</button>}
@@ -2410,7 +2509,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                       return (
                         <div key={eq.id} className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3 shadow-2xs">
                           <span className="text-xs font-extrabold bg-indigo-100 text-indigo-800 px-2.5 py-1 rounded-lg inline-block">Soal Esai #{idx + 1} (Bobot: {eq.weight || 5})</span>
-                          <div className="text-sm font-semibold text-slate-800 bg-slate-50 p-3 rounded-xl border border-slate-100" dangerouslySetInnerHTML={{ __html: formatMathHtml(eq.question_text) }} />
+                          <div className="text-sm font-semibold text-slate-800 bg-slate-50 p-3 rounded-xl border border-slate-100 leading-relaxed [&_u]:underline [&_u]:underline-offset-[6px] [&_u]:decoration-2" dangerouslySetInnerHTML={{ __html: formatMathHtml(eq.question_text) }} />
                           <div>
                             <p className="text-xs font-bold text-slate-500 mb-1">Jawaban Siswa:</p>
                             <div className="p-3 rounded-xl bg-amber-50/60 border border-amber-200/80 text-sm text-slate-800 whitespace-pre-wrap min-h-[56px]">
