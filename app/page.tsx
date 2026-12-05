@@ -7,13 +7,13 @@ import mammoth from 'mammoth';
 // ==========================================
 // 0. SUPABASE CLIENT & CONSTANTS
 // ==========================================
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+const supabaseUrl = (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_SUPABASE_URL) || '';
+const supabaseAnonKey = (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_SUPABASE_ANON_KEY) || '';
 const supabase = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
 
 const AUTH_STORAGE_KEY = 'cbt_persisted_auth_v1';
 const MIN_EXAM_DURATION_SECONDS = 30 * 60;
-const AUTOSAVE_BASE_MS = 45000; // Perbaikan #3: Interval autosave 45 detik (+ jitter acak)
+const AUTOSAVE_BASE_MS = 45000;
 
 const MATH_SYMBOL_GROUPS = [
   { label: 'Pangkat & Indeks', symbols: ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹', 'ⁿ', '⁻', '⁺', '⁽', '⁾', '⁄', '¹⁄₂', '¹⁄₃', '²⁄₃', '¹⁄₄', '³⁄₄', '¹⁄₅', '²⁄₅', '³⁄₅', '⁴⁄₅', '¹⁄₆', '⁵⁄₆', '¹⁄₈', '³⁄₈', '⁵⁄₈', '⁷⁄₈', 'ᵃ⁄ᵇ', '₀', '₁', '₂', '₃', '₄', '₅', 'ₙ'] },
@@ -31,40 +31,99 @@ const QUESTION_TYPES_LIST: { type: QuestionType; label: string; defaultWeight: n
   { type: 'essay', label: 'Esai / Uraian', defaultWeight: 5 }
 ];
 
+// Data Simulasi Bawaan untuk Pratinjau (aktif otomatis jika env Supabase belum disetel)
+const DEMO_CLASSES: ClassItem[] = [
+  { id: 'cls-1', name: 'X TKJ 1' },
+  { id: 'cls-2', name: 'XI RPL 1' }
+];
+const DEMO_SUBJECTS: SubjectItem[] = [
+  { id: 'sub-1', class_id: 'cls-1', code: 'MTK', name: 'Matematika', grade_level: 'X' },
+  { id: 'sub-2', class_id: 'cls-1', code: 'BIN', name: 'Bahasa Indonesia', grade_level: 'X' }
+];
+const DEMO_STUDENTS: StudentItem[] = [
+  { nis: '2026001', name: 'Ahmad Fauzi', classId: 'cls-1', className: 'X TKJ 1' },
+  { nis: '2026002', name: 'Siti Aisyah', classId: 'cls-1', className: 'X TKJ 1' }
+];
+const DEMO_TEACHERS: TeacherItem[] = [
+  { id: 'tch-1', username: 'guru1', password: '123', name: 'Budi Santoso, S.Pd.', subjectIds: ['sub-1'] }
+];
+const DEMO_EXAMS: ExamItem[] = [
+  { id: 'ex-1', subjectId: 'sub-1', title: 'Sumatif Akhir Semester Matematika', duration_minutes: 90, token: 'UJIAN1', is_active: true, date: '', start_time: '', end_time: '' }
+];
+const DEMO_QUESTIONS: QuestionItem[] = [
+  {
+    id: 'q-1',
+    examId: 'ex-1',
+    subjectId: 'sub-1',
+    question_type: 'multiple_choice',
+    question_text: 'Hasil dari 2<sup>3</sup> + √16 adalah ...',
+    payload: { options: ['10', '12', '14', '16', '18'] },
+    answer_key: { correct: '12' },
+    weight: 40,
+    order_num: 1
+  },
+  {
+    id: 'q-2',
+    examId: 'ex-1',
+    subjectId: 'sub-1',
+    question_type: 'essay',
+    question_text: 'Jelaskan langkah-langkah penyelesaian persamaan kuadrat x<sup>2</sup> - 5x + 6 = 0!',
+    payload: {},
+    answer_key: {},
+    weight: 60,
+    order_num: 2
+  }
+];
+const DEMO_SESSIONS: ExamSessionItem[] = [
+  {
+    id: 'sess-1',
+    examId: 'ex-1',
+    nis: '2026001',
+    name: 'Ahmad Fauzi',
+    className: 'X TKJ 1',
+    status: 'completed',
+    score: 85,
+    violations: 0,
+    answers: { 'q-1': '12', 'q-2': 'Difaktorkan menjadi (x - 2)(x - 3) = 0 sehingga x = 2 atau x = 3.' }
+  }
+];
+
 // ==========================================
 // 1. INLINE SVG ICONS (COMPACT REGISTRY)
 // ==========================================
 const IconBase = ({ children, size = 24, className = '', ...props }: any) => (
-  <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>{children}</svg>
+  <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
+    {children}
+  </svg>
 );
 
 const Clock = (p: any) => <IconBase {...p}><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></IconBase>;
-const Calendar = (p: any) => <IconBase {...p}><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></IconBase>;
+const Calendar = (p: any) => <IconBase {...p}><rect width="18" height="18" x="3" y="4" rx="2" ry="2" /><line x1="16" x2="16" y1="2" y2="6" /><line x1="8" x2="8" y1="2" y2="6" /><line x1="3" x2="21" y1="10" y2="10" /></IconBase>;
 const Save = (p: any) => <IconBase {...p}><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" /><polyline points="17 21 17 13 7 13 7 21" /><polyline points="7 3 7 8 15 8" /></IconBase>;
-const XCircle = (p: any) => <IconBase {...p}><circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" /></IconBase>;
-const LayoutGrid = (p: any) => <IconBase {...p}><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /></IconBase>;
-const LogOut = (p: any) => <IconBase {...p}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></IconBase>;
-const FileText = (p: any) => <IconBase {...p}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /><polyline points="10 9 9 9 8 9" /></IconBase>;
-const Users = (p: any) => <IconBase {...p}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></IconBase>;
-const PlusCircle = (p: any) => <IconBase {...p}><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="16" /><line x1="8" y1="12" x2="16" y2="12" /></IconBase>;
+const XCircle = (p: any) => <IconBase {...p}><circle cx="12" cy="12" r="10" /><line x1="15" x2="9" y1="9" y2="15" /><line x1="9" x2="15" y1="9" y2="15" /></IconBase>;
+const LayoutGrid = (p: any) => <IconBase {...p}><rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="14" y="3" rx="1" /><rect width="7" height="7" x="14" y="14" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" /></IconBase>;
+const LogOut = (p: any) => <IconBase {...p}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" x2="9" y1="12" y2="12" /></IconBase>;
+const FileText = (p: any) => <IconBase {...p}><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" /><polyline points="14 2 14 8 20 8" /><line x1="16" x2="8" y1="13" y2="13" /><line x1="16" x2="8" y1="17" y2="17" /><line x1="10" x2="8" y1="9" y2="9" /></IconBase>;
+const Users = (p: any) => <IconBase {...p}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></IconBase>;
+const PlusCircle = (p: any) => <IconBase {...p}><circle cx="12" cy="12" r="10" /><line x1="12" x2="12" y1="8" y2="16" /><line x1="8" x2="16" y1="12" y2="12" /></IconBase>;
 const Edit = (p: any) => <IconBase {...p}><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" /></IconBase>;
-const Trash2 = (p: any) => <IconBase {...p}><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /><line x1="10" y1="11" x2="10" y2="17" /><line x1="14" y1="11" x2="14" y2="17" /></IconBase>;
+const Trash2 = (p: any) => <IconBase {...p}><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /><line x1="10" x2="10" y1="11" y2="17" /><line x1="14" x2="14" y1="11" y2="17" /></IconBase>;
 const UserIcon = (p: any) => <IconBase {...p}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></IconBase>;
-const LockIcon = (p: any) => <IconBase {...p}><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></IconBase>;
+const LockIcon = (p: any) => <IconBase {...p}><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></IconBase>;
 const ShieldCheck = (p: any) => <IconBase {...p}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-4" /></IconBase>;
 const Activity = (p: any) => <IconBase {...p}><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></IconBase>;
-const Download = (p: any) => <IconBase {...p}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></IconBase>;
+const Download = (p: any) => <IconBase {...p}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" x2="12" y1="15" y2="3" /></IconBase>;
 const RefreshCw = (p: any) => <IconBase {...p}><polyline points="23 4 23 10 17 10" /><polyline points="1 20 1 14 7 14" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" /></IconBase>;
-const Briefcase = (p: any) => <IconBase {...p}><rect x="2" y="7" width="20" height="14" rx="2" ry="2" /><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /></IconBase>;
+const Briefcase = (p: any) => <IconBase {...p}><rect width="20" height="14" x="2" y="7" rx="2" ry="2" /><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /></IconBase>;
 const BookOpen = (p: any) => <IconBase {...p}><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" /></IconBase>;
-const ArrowLeft = (p: any) => <IconBase {...p}><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></IconBase>;
+const ArrowLeft = (p: any) => <IconBase {...p}><line x1="19" x2="5" y1="12" y2="12" /><polyline points="12 19 5 12 12 5" /></IconBase>;
 const ChevronRight = (p: any) => <IconBase {...p}><polyline points="9 18 15 12 9 6" /></IconBase>;
-const MenuIcon = (p: any) => <IconBase {...p}><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="18" x2="21" y2="18" /></IconBase>;
+const MenuIcon = (p: any) => <IconBase {...p}><line x1="4" x2="20" y1="12" y2="12" /><line x1="4" x2="20" y1="6" y2="6" /><line x1="4" x2="20" y1="18" y2="18" /></IconBase>;
 const CheckSquare = (p: any) => <IconBase {...p}><polyline points="9 11 12 14 22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></IconBase>;
-const ImageIcon = (p: any) => <IconBase {...p}><rect x="3" y="3" width="18" height="18" rx="2" ry="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" /></IconBase>;
+const ImageIcon = (p: any) => <IconBase {...p}><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></IconBase>;
 const SigmaIcon = (p: any) => <IconBase {...p}><path d="M18 7V4H6l6 8-6 8h12v-3" /></IconBase>;
-const SlidersIcon = (p: any) => <IconBase {...p}><line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" /><line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" /><line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" /><line x1="1" y1="14" x2="7" y2="14" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="17" y1="16" x2="23" y2="16" /></IconBase>;
-const Printer = (p: any) => <IconBase {...p}><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></IconBase>;
+const SlidersIcon = (p: any) => <IconBase {...p}><line x1="4" x2="4" y1="21" y2="14" /><line x1="4" x2="4" y1="10" y2="3" /><line x1="12" x2="12" y1="21" y2="12" /><line x1="12" x2="12" y1="8" y2="3" /><line x1="20" x2="20" y1="21" y2="16" /><line x1="20" x2="20" y1="12" y2="3" /><line x1="1" x2="7" y1="14" y2="14" /><line x1="9" x2="15" y1="8" y2="8" /><line x1="17" x2="23" y1="16" y2="16" /></IconBase>;
+const Printer = (p: any) => <IconBase {...p}><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect width="12" height="8" x="6" y="14" /></IconBase>;
 
 // ==========================================
 // 2. DATA TYPES & HELPER FUNCTIONS
@@ -324,142 +383,60 @@ const printParticipantCardsWindow = (
     .join('');
 
   printWin.document.open();
-  printWin.document.write(`<!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="UTF-8" />
-  <title>Cetak Kartu Peserta Ujian (${cardsStudents.length} Siswa)</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: Arial, Helvetica, sans-serif;
-      background: #f1f5f9;
-      color: #0f172a;
-      padding: 16px;
-    }
-    .toolbar {
-      max-width: 210mm;
-      margin: 0 auto 16px auto;
-      background: #ffffff;
-      border: 1px solid #cbd5e1;
-      border-radius: 12px;
-      padding: 12px 16px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-    }
-    .toolbar-info { font-size: 13px; color: #334155; font-weight: 600; }
-    .btn-print {
-      background: #4f46e5;
-      color: #ffffff;
-      border: none;
-      padding: 9px 18px;
-      border-radius: 8px;
-      font-weight: 700;
-      font-size: 13px;
-      cursor: pointer;
-    }
-    .btn-print:hover { background: #4338ca; }
-    .sheet {
-      width: 210mm;
-      margin: 0 auto;
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10mm 8mm;
-    }
-    .card {
-      background: #ffffff;
-      border: 1.5px solid #1e293b;
-      border-radius: 8px;
-      padding: 10px 12px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      break-inside: avoid;
-      page-break-inside: avoid;
-      min-height: 62mm;
-    }
-    .card-header {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      border-bottom: 1.5px solid #1e293b;
-      padding-bottom: 6px;
-      margin-bottom: 8px;
-    }
-    .logo {
-      width: 34px;
-      height: 34px;
-      object-fit: contain;
-      flex-shrink: 0;
-    }
-    .header-text { flex: 1; text-align: center; }
-    .school-name { font-size: 11px; font-weight: 800; letter-spacing: 0.3px; color: #0f172a; }
-    .exam-title { font-size: 9.5px; font-weight: 700; color: #1e3a8a; text-transform: uppercase; margin-top: 1px; }
-    .academic-year { font-size: 8.5px; color: #475569; margin-top: 1px; }
-    .card-body {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-    .info-table { width: 100%; border-collapse: collapse; font-size: 9.5px; }
-    .info-table td { padding: 2px 1px; vertical-align: top; }
-    .info-table .label { width: 88px; color: #334155; font-weight: 600; }
-    .info-table .colon { width: 8px; text-align: center; }
-    .info-table .val { color: #0f172a; }
-    .info-table .val.bold { font-weight: 800; text-transform: uppercase; }
-    .info-table .val.mono { font-family: "Courier New", Courier, monospace; font-weight: 800; font-size: 10.5px; }
-    .photo-box {
-      width: 22mm;
-      height: 28mm;
-      border: 1px dashed #64748b;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      font-size: 8px;
-      color: #64748b;
-      font-weight: 700;
-      flex-shrink: 0;
-      background: #f8fafc;
-    }
-    .card-footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      gap: 8px;
-      border-top: 1px solid #cbd5e1;
-      padding-top: 6px;
-      font-size: 8px;
-    }
-    .note { flex: 1; color: #475569; line-height: 1.3; }
-    .sign-box { width: 105px; text-align: center; color: #0f172a; font-weight: 600; }
-    .sign-space { height: 22px; }
-    .sign-line { font-weight: 700; }
-    @media print {
-      body { background: #ffffff; padding: 0; }
-      .toolbar { display: none !important; }
-      .sheet { width: 100%; gap: 8mm 6mm; }
-      @page { size: A4 portrait; margin: 10mm; }
-    }
-  </style>
-</head>
-<body>
-  <div class="toolbar">
-    <div class="toolbar-info">Pratinjau Cetak Kartu Peserta Ujian • Total: ${cardsStudents.length} Kartu (Ukuran Kertas A4)</div>
-    <button class="btn-print" onclick="window.print()">Cetak Sekarang / Simpan PDF</button>
-  </div>
-  <div class="sheet">${cardsHtml}</div>
-  <script>
-    window.onload = function() {
-      setTimeout(function() { window.print(); }, 350);
-    };
-  </script>
-</body>
-</html>`);
+  printWin.document.write(`
+    <!DOCTYPE html>
+    <html lang="id">
+    <head>
+      <meta charset="UTF-8" />
+      <title>Cetak Kartu Peserta Ujian</title>
+      <style>
+        @page { size: A4 portrait; margin: 10mm; }
+        * { box-sizing: border-box; }
+        body { font-family: Arial, Helvetica, sans-serif; margin: 0; padding: 12px; background: #f1f5f9; color: #0f172a; }
+        .toolbar { max-width: 820px; margin: 0 auto 14px auto; display: flex; justify-content: space-between; align-items: center; background: #ffffff; padding: 10px 16px; border-radius: 10px; border: 1px solid #cbd5e1; }
+        .toolbar span { font-size: 13px; font-weight: bold; color: #334155; }
+        .btn-print { background: #4f46e5; color: #ffffff; border: none; padding: 8px 18px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; }
+        .btn-print:hover { background: #4338ca; }
+        .grid { max-width: 820px; margin: 0 auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+        .card { background: #ffffff; border: 1.5px solid #1e293b; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; justify-content: space-between; page-break-inside: avoid; break-inside: avoid; }
+        .card-header { display: flex; align-items: center; gap: 10px; border-bottom: 2px solid #1e293b; padding-bottom: 7px; margin-bottom: 8px; }
+        .logo { width: 38px; height: 38px; object-fit: contain; flex-shrink: 0; }
+        .header-text { flex: 1; text-align: center; }
+        .school-name { font-size: 12px; font-weight: 800; letter-spacing: 0.3px; color: #0f172a; }
+        .exam-title { font-size: 10px; font-weight: 700; color: #1e3a8a; margin-top: 2px; text-transform: uppercase; }
+        .academic-year { font-size: 9.5px; color: #475569; margin-top: 1px; }
+        .card-body { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+        .info-table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+        .info-table td { padding: 2.5px 2px; vertical-align: top; }
+        .info-table td.label { width: 92px; color: #334155; font-weight: 600; }
+        .info-table td.colon { width: 8px; text-align: center; }
+        .info-table td.val { color: #0f172a; }
+        .info-table td.bold { font-weight: 800; text-transform: uppercase; }
+        .info-table td.mono { font-family: 'Courier New', Courier, monospace; font-weight: 800; font-size: 11px; }
+        .photo-box { width: 56px; height: 72px; border: 1px dashed #64748b; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 8.5px; color: #64748b; font-weight: bold; flex-shrink: 0; border-radius: 4px; }
+        .card-footer { display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid #cbd5e1; padding-top: 6px; gap: 8px; }
+        .note { font-size: 8.5px; color: #475569; line-height: 1.3; flex: 1; }
+        .sign-box { text-align: center; font-size: 9px; color: #1e293b; width: 120px; flex-shrink: 0; }
+        .sign-space { height: 24px; }
+        .sign-line { font-weight: bold; }
+        @media print {
+          body { background: #ffffff; padding: 0; }
+          .toolbar { display: none !important; }
+          .grid { max-width: 100%; gap: 10px; }
+        }
+      </style>
+    </head>
+    <body>
+      <div class="toolbar">
+        <span>Total Kartu Peserta Siap Cetak: ${cardsStudents.length} Siswa</span>
+        <button class="btn-print" onclick="window.print()">Cetak Sekarang (Print)</button>
+      </div>
+      <div class="grid">
+        ${cardsHtml}
+      </div>
+    </body>
+    </html>
+  `);
   printWin.document.close();
 };
 
@@ -478,23 +455,23 @@ export default function CBTApp() {
   const [isInitializing, setIsInitializing] = useState(true);
   const [dbError, setDbError] = useState<string | null>(null);
 
-  const [teachers, setTeachers] = useState<TeacherItem[]>([]);
-  const [classes, setClasses] = useState<ClassItem[]>([]);
-  const [students, setStudents] = useState<StudentItem[]>([]);
-  const [subjects, setSubjects] = useState<SubjectItem[]>([]);
-  const [exams, setExams] = useState<ExamItem[]>([]);
-  const [questions, setQuestions] = useState<QuestionItem[]>([]);
-  const [examSessions, setExamSessions] = useState<ExamSessionItem[]>([]);
+  const [teachers, setTeachers] = useState<TeacherItem[]>(DEMO_TEACHERS);
+  const [classes, setClasses] = useState<ClassItem[]>(DEMO_CLASSES);
+  const [students, setStudents] = useState<StudentItem[]>(DEMO_STUDENTS);
+  const [subjects, setSubjects] = useState<SubjectItem[]>(DEMO_SUBJECTS);
+  const [exams, setExams] = useState<ExamItem[]>(DEMO_EXAMS);
+  const [questions, setQuestions] = useState<QuestionItem[]>(DEMO_QUESTIONS);
+  const [examSessions, setExamSessions] = useState<ExamSessionItem[]>(DEMO_SESSIONS);
 
   const persistAuth = useCallback((nextView: 'login' | 'exam' | 'admin', nextUser: any, nextSession: any) => {
-    if (nextView === 'login') localStorage.removeItem(AUTH_STORAGE_KEY);
-    else localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ view: nextView, currentUser: nextUser, session: nextSession }));
+    try {
+      if (nextView === 'login') localStorage.removeItem(AUTH_STORAGE_KEY);
+      else localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ view: nextView, currentUser: nextUser, session: nextSession }));
+    } catch {}
   }, []);
 
-  // Perbaikan #2: fetchAllData hanya dijalankan saat Admin/Guru masuk dashboard (tidak pernah untuk Siswa)
   const fetchAllData = useCallback(async () => {
     if (!supabase) {
-      setDbError('Konfigurasi Supabase belum ditemukan. Pastikan NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_ANON_KEY sudah diisi di .env.local.');
       setIsInitializing(false);
       return;
     }
@@ -524,13 +501,7 @@ export default function CBTApp() {
     } finally { setIsInitializing(false); }
   }, []);
 
-  // Perbaikan #2: Inisialisasi ringan tanpa memuat seluruh tabel di halaman Login / Exam Siswa
   useEffect(() => {
-    if (!supabase) {
-      setDbError('Konfigurasi Supabase belum ditemukan. Pastikan NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_ANON_KEY sudah diisi di .env.local.');
-      setIsInitializing(false);
-      return;
-    }
     try {
       const saved = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) || 'null');
       if (saved?.view === 'admin' && saved.currentUser) {
@@ -544,19 +515,16 @@ export default function CBTApp() {
         setIsInitializing(false);
       }
     } catch {
-      localStorage.removeItem(AUTH_STORAGE_KEY);
       setIsInitializing(false);
     }
   }, []);
 
-  // Muat seluruh database hanya ketika masuk ke mode Admin/Guru
   useEffect(() => {
     if (view === 'admin') {
       fetchAllData();
     }
   }, [view, fetchAllData]);
 
-  // Perbaikan #1: Aktifkan langganan Realtime khusus untuk Admin/Guru saja (hemat >95% beban Realtime)
   useEffect(() => {
     if (!supabase || view !== 'admin') return;
     const channel = supabase.channel('realtime-exam-sessions')
@@ -576,19 +544,28 @@ export default function CBTApp() {
 
   if (isInitializing) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-12 h-12 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin mb-4" />
-        <p className="font-bold text-slate-700 text-lg">Menghubungkan ke Server Database...</p>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 font-sans text-slate-600">
+        <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mb-4" />
+        <p className="font-bold text-lg text-slate-800">Menghubungkan ke Server Database...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans text-slate-800 selection:bg-emerald-100 selection:text-emerald-900">
-      {dbError && <div className="bg-red-600 text-white px-4 py-3 text-sm font-bold text-center shadow-md">{dbError}</div>}
+    <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-indigo-100 selection:text-indigo-900">
+      {!supabase && (
+        <div className="bg-indigo-50 border-b border-indigo-200 text-indigo-800 px-4 py-2 text-xs text-center font-semibold">
+          Mode Pratinjau Aktif — Login Admin: <strong>admin / admin</strong> • Login Guru: <strong>guru1 / 123</strong> • Login Siswa Token: <strong>UJIAN1</strong>
+        </div>
+      )}
+      {dbError && <div className="bg-red-50 border-b border-red-200 text-red-700 px-4 py-3 text-sm text-center font-medium">{dbError}</div>}
 
       {view === 'login' && (
         <LoginView
+          exams={exams}
+          subjects={subjects}
+          students={students}
+          teachers={teachers}
           onStudentLogin={(sess: any) => { setSession(sess); setView('exam'); persistAuth('exam', null, sess); }}
           onAdminLogin={() => { const u = { role: 'admin' }; setIsInitializing(true); setCurrentUser(u); setView('admin'); persistAuth('admin', u, null); }}
           onTeacherLogin={(t: any) => { const u = { role: 'teacher', ...t }; setIsInitializing(true); setCurrentUser(u); setView('admin'); persistAuth('admin', u, null); }}
@@ -598,7 +575,19 @@ export default function CBTApp() {
       {view === 'exam' && (
         <ExamView
           session={session}
-          onFinish={() => { setSession(null); setView('login'); persistAuth('login', null, null); }}
+          demoQuestions={questions}
+          onFinish={(finalScore?: number, finalAnswers?: Record<string, any>) => {
+            if (!supabase && session && finalScore !== undefined) {
+              setExamSessions((prev) => {
+                const exists = prev.some((s) => s.id === session.sessionId);
+                if (exists) return prev.map((s) => s.id === session.sessionId ? { ...s, status: 'completed', score: finalScore, answers: finalAnswers || s.answers } : s);
+                return [{ id: session.sessionId, examId: session.examId, nis: session.nis, name: session.name, className: session.className, status: 'completed', score: finalScore, violations: 0, answers: finalAnswers || {} }, ...prev];
+              });
+            }
+            setSession(null);
+            setView('login');
+            persistAuth('login', null, null);
+          }}
         />
       )}
 
@@ -618,7 +607,7 @@ export default function CBTApp() {
 // ==========================================
 // 4. LOGIN VIEW
 // ==========================================
-function LoginView({ onStudentLogin, onAdminLogin, onTeacherLogin }: any) {
+function LoginView({ exams = [], subjects = [], students = [], teachers = [], onStudentLogin, onAdminLogin, onTeacherLogin }: any) {
   const [loginType, setLoginType] = useState<'student' | 'teacher' | 'admin'>('student');
   const [nis, setNis] = useState('');
   const [name, setName] = useState('');
@@ -637,7 +626,12 @@ function LoginView({ onStudentLogin, onAdminLogin, onTeacherLogin }: any) {
         if (username === 'admin' && password === 'admin') onAdminLogin();
         else setError('Username atau password admin salah!');
       } else if (loginType === 'teacher') {
-        if (!supabase) { setError('Koneksi database Supabase belum siap.'); return; }
+        if (!supabase) {
+          const found = teachers.find((t: TeacherItem) => t.username === username.trim() && t.password === password);
+          if (!found) { setError('Username atau password guru salah!'); return; }
+          onTeacherLogin(found);
+          return;
+        }
         const { data: teacherData, error: teacherErr } = await supabase
           .from('teachers')
           .select('*')
@@ -656,7 +650,30 @@ function LoginView({ onStudentLogin, onAdminLogin, onTeacherLogin }: any) {
           subjectIds: teacherData.subject_ids || []
         });
       } else {
-        if (!supabase) { setError('Koneksi database Supabase belum siap.'); return; }
+        if (!supabase) {
+          const ex = exams.find((item: ExamItem) => item.token === token.toUpperCase() && item.is_active);
+          if (!ex) { setError('Token ujian tidak valid! (Coba token: UJIAN1)'); return; }
+          if (!nis.trim() || !name.trim()) { setError('NIS dan Nama wajib diisi!'); return; }
+          const sub = subjects.find((s: SubjectItem) => s.id === ex.subjectId);
+          const st = students.find((s: StudentItem) => s.nis === nis.trim());
+          const startedAtMs = Date.now() - MIN_EXAM_DURATION_SECONDS * 1000;
+          onStudentLogin({
+            sessionId: `demo-sess-${Date.now()}`,
+            examId: ex.id,
+            subjectId: ex.subjectId,
+            nis: nis.trim(),
+            name: name.trim(),
+            className: st?.className || 'X TKJ 1',
+            examTitle: ex.title,
+            subjectName: sub?.name || 'Matematika',
+            duration: ex.duration_minutes,
+            startedAt: startedAtMs,
+            endTime: Date.now() + ex.duration_minutes * 60 * 1000,
+            initialAnswers: {},
+            initialViolations: 0
+          });
+          return;
+        }
         const { data: examData, error: examErr } = await supabase.from('exams').select('*').eq('token', token.toUpperCase()).eq('is_active', true).maybeSingle();
         if (examErr || !examData) { setError('Token ujian tidak valid atau ujian belum aktif!'); return; }
         if (!nis.trim() || !name.trim()) { setError('NIS dan Nama wajib diisi!'); return; }
@@ -720,12 +737,10 @@ function LoginView({ onStudentLogin, onAdminLogin, onTeacherLogin }: any) {
   };
 
   return (
-    <div className="flex min-h-screen bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-indigo-100 via-slate-50 to-blue-50 relative overflow-hidden">
-      <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none z-0">
+    <div className="min-h-screen flex bg-gradient-to-br from-slate-100 via-indigo-50/40 to-blue-100/50 relative overflow-hidden">
+      <div className="fixed inset-0 flex items-center justify-center pointer-events-none select-none z-0">
         <img src="/logo.png" alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} className="w-[420px] h-[420px] md:w-[560px] md:h-[560px] object-contain opacity-[0.08]" />
       </div>
-      <div className="absolute top-[-10%] left-[-10%] w-96 h-96 bg-indigo-300 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob" />
-      <div className="absolute top-[20%] right-[-10%] w-96 h-96 bg-blue-300 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob animation-delay-2000" />
 
       <div className="w-full flex items-center justify-center p-4 md:p-8 z-10">
         <div className="w-full max-w-5xl flex flex-col md:flex-row bg-white/60 backdrop-blur-xl rounded-3xl shadow-2xl overflow-hidden border border-white/40">
@@ -818,13 +833,13 @@ function LoginView({ onStudentLogin, onAdminLogin, onTeacherLogin }: any) {
 // ==========================================
 // 5. EXAM VIEW & ANTI-CHEAT
 // ==========================================
-function ExamView({ session, onFinish }: any) {
+function ExamView({ session, demoQuestions = [], onFinish }: any) {
   const [questions, setQuestions] = useState<any[]>([]);
   const [answers, setAnswers] = useState<Record<string, any>>(session.initialAnswers || {});
   const [currentIndex, setCurrentIndex] = useState(0);
   const [timeLeft, setTimeLeft] = useState(() => session.endTime ? Math.max(0, Math.floor((session.endTime - Date.now()) / 1000)) : session.duration * 60);
-  const [startedAtMs, setStartedAtMs] = useState<number>(() => session.startedAt || Date.now());
-  const [finishWaitLeft, setFinishWaitLeft] = useState<number>(() => Math.max(0, MIN_EXAM_DURATION_SECONDS - Math.floor((Date.now() - (session.startedAt || Date.now())) / 1000)));
+  const [startedAtMs, setStartedAtMs] = useState(() => session.startedAt || Date.now());
+  const [finishWaitLeft, setFinishWaitLeft] = useState(() => Math.max(0, MIN_EXAM_DURATION_SECONDS - Math.floor((Date.now() - (session.startedAt || Date.now())) / 1000)));
   const [syncStatus, setSyncStatus] = useState<'Tersimpan' | 'Menyimpan...' | 'Offline'>('Tersimpan');
   const [violations, setViolations] = useState(session.initialViolations || 0);
   const [isLocked, setIsLocked] = useState(false);
@@ -835,14 +850,19 @@ function ExamView({ session, onFinish }: any) {
   const hasUnsavedChangesRef = useRef(false);
   const isSyncingRef = useRef(false);
   const answersRef = useRef<Record<string, any>>(session.initialAnswers || {});
-  const violationsRef = useRef<number>(session.initialViolations || 0);
+  const violationsRef = useRef(session.initialViolations || 0);
 
   useEffect(() => { answersRef.current = answers; }, [answers]);
   useEffect(() => { violationsRef.current = violations; }, [violations]);
 
   useEffect(() => {
     const loadQuestions = async () => {
-      if (!supabase) return;
+      if (!supabase) {
+        const subQs = demoQuestions.filter((q: any) => q.subjectId === session.subjectId);
+        setQuestions(shuffleArraySeeded(subQs, session.nis));
+        setLoading(false);
+        return;
+      }
       const { data: latestSession, error: sessErr } = await supabase.from('exam_sessions').select('*').eq('id', session.sessionId).maybeSingle();
       if (sessErr || !latestSession || ['completed', 'locked'].includes(latestSession.status)) {
         localStorage.removeItem(`cbt_ans_${session.sessionId}`);
@@ -868,7 +888,7 @@ function ExamView({ session, onFinish }: any) {
       setLoading(false);
     };
     loadQuestions();
-  }, [session, onFinish]);
+  }, [session, demoQuestions, onFinish]);
 
   useEffect(() => {
     const updateWait = () => setFinishWaitLeft(Math.max(0, MIN_EXAM_DURATION_SECONDS - Math.floor((Date.now() - startedAtMs) / 1000)));
@@ -878,7 +898,7 @@ function ExamView({ session, onFinish }: any) {
   }, [startedAtMs]);
 
   const syncToSupabase = useCallback(async (currentAnswers: Record<string, any>, currentViolations: number, statusOverride?: string, force = false) => {
-    if (!supabase) return;
+    if (!supabase) { setSyncStatus('Tersimpan'); return; }
     if (!force && !statusOverride && !hasUnsavedChangesRef.current) return;
     if (isSyncingRef.current && !statusOverride) return;
 
@@ -915,11 +935,14 @@ function ExamView({ session, onFinish }: any) {
       }
       await supabase.from('exam_sessions').update({ answers: finalAnswers, status: silent ? 'locked' : 'completed', score }).eq('id', session.sessionId);
       hasUnsavedChangesRef.current = false;
+    } else {
+      const objQs = demoQuestions.filter((q: any) => q.subjectId === session.subjectId && q.question_type !== 'essay');
+      if (objQs.length > 0) score = computeTotalSessionScore(objQs, finalAnswers);
     }
 
-    if (!silent) setAlertModal({ title: 'Berhasil', message: 'Ujian Selesai. Seluruh jawaban Anda telah berhasil disinkronisasi ke server.', onClose: () => onFinish() });
-    else onFinish();
-  }, [onFinish, session.sessionId, session.subjectId]);
+    if (!silent) setAlertModal({ title: 'Berhasil', message: 'Ujian Selesai. Seluruh jawaban Anda telah berhasil disinkronisasi ke server.', onClose: () => onFinish(score, finalAnswers) });
+    else onFinish(score, finalAnswers);
+  }, [onFinish, session.sessionId, session.subjectId, demoQuestions]);
 
   useEffect(() => {
     const handleViolation = () => {
@@ -975,7 +998,7 @@ function ExamView({ session, onFinish }: any) {
       const next = { ...prev, [qId]: value };
       answersRef.current = next;
       hasUnsavedChangesRef.current = true;
-      localStorage.setItem(`cbt_ans_${session.sessionId}`, JSON.stringify(next));
+      try { localStorage.setItem(`cbt_ans_${session.sessionId}`, JSON.stringify(next)); } catch {}
       setSyncStatus('Offline');
       return next;
     });
@@ -985,12 +1008,12 @@ function ExamView({ session, onFinish }: any) {
   const formatShortWait = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
   const canFinishNow = finishWaitLeft <= 0;
 
-  if (loading) return <div className="p-10 text-center text-slate-500 font-bold">Menyiapkan Soal dari Server...</div>;
+  if (loading) return <div className="min-h-screen flex items-center justify-center font-bold text-slate-600 text-lg">Menyiapkan Soal dari Server...</div>;
   if (!questions.length) {
     return (
-      <div className="p-10 text-center max-w-md mx-auto mt-20 bg-white rounded-3xl shadow-md">
-        <p className="text-red-500 font-bold mb-4">Belum ada soal untuk mata pelajaran ini.</p>
-        <button onClick={onFinish} className="px-6 py-2.5 bg-indigo-600 text-white font-bold rounded-xl">Kembali ke Login</button>
+      <div className="min-h-screen flex flex-col items-center justify-center p-4">
+        <p className="font-bold text-slate-600 mb-4 text-lg">Belum ada soal untuk mata pelajaran ini.</p>
+        <button onClick={() => onFinish()} className="px-6 py-2.5 bg-indigo-600 text-white rounded-xl font-bold shadow-md">Kembali ke Login</button>
       </div>
     );
   }
@@ -998,15 +1021,15 @@ function ExamView({ session, onFinish }: any) {
   const currentQ = questions[currentIndex];
 
   return (
-    <div className="flex flex-col h-screen select-none bg-slate-100">
-      <header className="bg-white border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-4 sticky top-0 z-20 shadow-sm">
+    <div className="min-h-screen flex flex-col bg-slate-100 select-none">
+      <header className="bg-white shadow-sm px-6 py-4 flex justify-between items-center z-10 sticky top-0 border-b border-slate-200/80">
         <div>
           <h1 className="font-extrabold text-lg text-slate-800">{session.examTitle}</h1>
-          <p className="text-sm text-slate-500 font-medium">{session.subjectName} • {session.name} ({session.nis})</p>
+          <p className="text-xs font-medium text-slate-500">{session.subjectName} • {session.name} ({session.nis})</p>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="flex items-center text-red-600 bg-red-50 px-3 py-1.5 rounded-lg border border-red-100 font-mono font-bold text-lg shadow-inner">
-            <Clock size={20} className="mr-2" /> {formatTime(timeLeft)}
+        <div className="flex items-center space-x-3 md:space-x-4">
+          <div className={`flex items-center font-mono text-lg font-extrabold px-4 py-1.5 rounded-xl border ${timeLeft < 300 ? 'bg-red-50 text-red-600 border-red-200 animate-pulse' : 'bg-indigo-50 text-indigo-700 border-indigo-100'}`}>
+            <Clock size={18} className="mr-2" /> {formatTime(timeLeft)}
           </div>
           <button onClick={() => syncToSupabase(answers, violations, undefined, true)} title="Klik untuk sinkronisasi manual" className={`hidden md:flex text-xs px-3 py-1.5 rounded-full items-center font-bold cursor-pointer ${syncStatus === 'Tersimpan' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
             <Save size={14} className="mr-1.5" /> {syncStatus}
@@ -1208,11 +1231,11 @@ function ExamView({ session, onFinish }: any) {
 function Modal({ title, isOpen, onClose, children, maxWidth = 'max-w-lg' }: any) {
   if (!isOpen) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
       <div className={`bg-white rounded-3xl shadow-2xl w-full ${maxWidth} overflow-hidden transform transition-all animate-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col`}>
-        <div className="flex justify-between items-center px-6 py-4 border-b border-slate-100 bg-slate-50/50 shrink-0">
-          <h3 className="font-extrabold text-slate-800">{title}</h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-red-500 transition"><XCircle size={20} /></button>
+        <div className="px-6 py-4 bg-slate-50 border-b border-slate-100 flex justify-between items-center shrink-0">
+          <h3 className="font-extrabold text-lg text-slate-800">{title}</h3>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 transition p-1 hover:bg-slate-200/50 rounded-full"><XCircle size={22} /></button>
         </div>
         <div className="p-6 overflow-y-auto">{children}</div>
       </div>
@@ -1232,7 +1255,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
 
   useEffect(() => {
     if (currentUser?.role === 'teacher' && ['teachers', 'classes', 'students'].includes(activeTab)) { setActiveTab('monitoring'); return; }
-    localStorage.setItem('cbt_admin_tab_v1', activeTab);
+    try { localStorage.setItem('cbt_admin_tab_v1', activeTab); } catch {}
   }, [activeTab, currentUser?.role]);
 
   // Modal & Form States
@@ -1261,13 +1284,13 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
   };
   const [questionForm, setQuestionForm] = useState(defaultQuestionForm);
 
-  // State untuk pengaturan bobot per tipe soal pada mata pelajaran aktif
+  // State untuk pengaturan persentase total bobot per tipe soal pada mata pelajaran aktif
   const [typeWeightsForm, setTypeWeightsForm] = useState<Record<QuestionType, string>>({
-    multiple_choice: '1',
-    complex_multiple_choice: '1',
-    matching: '1',
-    short_answer: '1',
-    essay: '5'
+    multiple_choice: '20',
+    complex_multiple_choice: '20',
+    matching: '20',
+    short_answer: '20',
+    essay: '20'
   });
 
   // Rich Editor Refs & States
@@ -1285,12 +1308,12 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
   const visibleExams = currentUser.role === 'teacher' ? exams.filter((e: any) => visibleSubjectIds.includes(e.subjectId)) : exams;
   const visibleExamIds = visibleExams.map((e: any) => e.id);
 
-  const [selectedBankClassId, setSelectedBankClassId] = useState<string>(() => (classes.length > 0 ? classes[0].id : 'UMUM'));
+  const [selectedBankClassId, setSelectedBankClassId] = useState(() => (classes.length > 0 ? classes[0].id : 'UMUM'));
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
   const [selectedClassFilter, setSelectedClassFilter] = useState('ALL');
-  const [selectedRekapClassId, setSelectedRekapClassId] = useState<string>(() => (classes.length > 0 ? classes[0].id : 'ALL'));
-  const [selectedKoreksiExamId, setSelectedKoreksiExamId] = useState<string>(() => (visibleExams.length > 0 ? visibleExams[0].id : ''));
-  const [selectedKoreksiClassFilter, setSelectedKoreksiClassFilter] = useState<string>('ALL');
+  const [selectedRekapClassId, setSelectedRekapClassId] = useState(() => (classes.length > 0 ? classes[0].id : 'ALL'));
+  const [selectedKoreksiExamId, setSelectedKoreksiExamId] = useState(() => (visibleExams.length > 0 ? visibleExams[0].id : ''));
+  const [selectedKoreksiClassFilter, setSelectedKoreksiClassFilter] = useState('ALL');
   const [selectedKoreksiStatusFilter, setSelectedKoreksiStatusFilter] = useState<'ALL' | 'GRADED' | 'UNGRADED'>('ALL');
   const [gradingSession, setGradingSession] = useState<ExamSessionItem | null>(null);
   const [essayScoreInputs, setEssayScoreInputs] = useState<Record<string, string>>({});
@@ -1407,7 +1430,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
   // Excel & Word Imports
   const handleImportExcelSiswa = (e: any) => {
     const file = e.target.files?.[0];
-    if (!file || !supabase) return;
+    if (!file) return;
     const reader = new FileReader();
     reader.onload = async (evt: any) => {
       try {
@@ -1420,10 +1443,20 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
         }).filter((p: any) => p.nis && p.name);
 
         if (payloads.length) {
-          const { error } = await supabase!.from('students').upsert(payloads, { onConflict: 'nis' });
-          if (error) throw error;
+          if (supabase) {
+            const { error } = await supabase.from('students').upsert(payloads, { onConflict: 'nis' });
+            if (error) throw error;
+            onRefresh();
+          } else {
+            const mapped = payloads.map((p: any) => ({
+              nis: p.nis,
+              name: p.name,
+              classId: p.class_id || '',
+              className: classes.find((c: any) => c.id === p.class_id)?.name || 'Umum'
+            }));
+            setStudents((prev: StudentItem[]) => [...prev.filter((s) => !mapped.some((m: any) => m.nis === s.nis)), ...mapped]);
+          }
           setAdminAlert(`Berhasil import ${payloads.length} data siswa dari Excel.`);
-          onRefresh();
         } else setAdminAlert('Format Excel tidak sesuai atau data kosong. Pastikan ada kolom "NIS" dan "Nama Lengkap".');
       } catch (err: any) { setAdminAlert('Gagal memproses Excel: ' + err.message); } finally { setSaving(false); e.target.value = ''; }
     };
@@ -1432,26 +1465,43 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
 
   const handleImportWordSoal = async (e: any) => {
     const file = e.target.files?.[0];
-    if (!file || !selectedSubjectId || !supabase) return;
+    if (!file || !selectedSubjectId) return;
     setSaving(true);
     try {
       const { value: rawHtml } = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
-      const { error } = await supabase.from('questions').insert({
-        subject_id: selectedSubjectId, question_type: 'essay', question_text: rawHtml, payload: {}, answer_key: {},
-        weight: getSubjectDefaultWeightForType(selectedSubjectId, 'essay'),
-        order_num: questions.filter((q: any) => q.subjectId === selectedSubjectId).length + 1
-      });
-      if (error) throw error;
+      const newOrder = questions.filter((q: any) => q.subjectId === selectedSubjectId).length + 1;
+      const newWeight = getSubjectDefaultWeightForType(selectedSubjectId, 'essay');
+      if (supabase) {
+        const { error } = await supabase.from('questions').insert({
+          subject_id: selectedSubjectId, question_type: 'essay', question_text: rawHtml, payload: {}, answer_key: {},
+          weight: newWeight,
+          order_num: newOrder
+        });
+        if (error) throw error;
+        onRefresh();
+      } else {
+        setQuestions((prev: QuestionItem[]) => [...prev, { id: `q-${Date.now()}`, subjectId: selectedSubjectId, question_type: 'essay', question_text: rawHtml, payload: {}, answer_key: {}, weight: newWeight, order_num: newOrder }]);
+      }
       setAdminAlert('File Word berhasil diimpor sebagai teks soal (Esai). Layout Word, teks Arab, dan simbol berhasil dipertahankan. Silakan edit soal jika ingin diubah menjadi Pilihan Ganda.');
-      onRefresh();
     } catch (err: any) { setAdminAlert('Gagal membaca file Word: ' + err.message); } finally { setSaving(false); e.target.value = ''; }
   };
 
   // CRUD Operations
   const saveClass = async (e: any) => {
     e.preventDefault();
-    if (!supabase) return;
     setSaving(true);
+    if (!supabase) {
+      if (classForm.id) {
+        setClasses(classes.map((c: any) => (c.id === classForm.id ? { ...c, name: classForm.name } : c)));
+        setStudents(students.map((s: any) => (s.classId === classForm.id ? { ...s, className: classForm.name } : s)));
+      } else {
+        const newId = `cls-${Date.now()}`;
+        setClasses([...classes, { id: newId, name: classForm.name }]);
+        setSelectedBankClassId(newId);
+      }
+      setSaving(false); toggleModal('class', false);
+      return;
+    }
     if (classForm.id) {
       const { error } = await supabase.from('classes').update({ name: classForm.name }).eq('id', classForm.id);
       if (error) setAdminAlert(error.message);
@@ -1469,10 +1519,18 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
 
   const saveStudent = async (e: any) => {
     e.preventDefault();
-    if (!supabase) return;
     setSaving(true);
     const c = classes.find((x: any) => x.id === studentForm.classId);
     const payload = { nis: studentForm.nis.trim(), name: studentForm.name.trim(), class_id: studentForm.classId || null };
+    if (!supabase) {
+      if (studentForm.oldNis) {
+        setStudents(students.map((s: any) => s.nis === studentForm.oldNis ? { nis: payload.nis, name: payload.name, classId: studentForm.classId, className: c?.name || 'Umum' } : s));
+      } else {
+        setStudents([...students, { nis: payload.nis, name: payload.name, classId: studentForm.classId, className: c?.name || 'Umum' }]);
+      }
+      setSaving(false); toggleModal('student', false);
+      return;
+    }
     if (studentForm.oldNis) {
       const { error } = await supabase.from('students').update(payload).eq('nis', studentForm.oldNis);
       if (error) setAdminAlert(error.message);
@@ -1511,9 +1569,14 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
 
   const saveTeacher = async (e: any) => {
     e.preventDefault();
-    if (!supabase) return;
     setSaving(true);
     const payload = { username: teacherForm.username.trim(), password: teacherForm.password, name: teacherForm.name.trim(), subject_ids: teacherForm.subjectIds };
+    if (!supabase) {
+      if (teacherForm.id) setTeachers(teachers.map((t: any) => (t.id === teacherForm.id ? { ...t, ...teacherForm } : t)));
+      else setTeachers([...teachers, { id: `tch-${Date.now()}`, username: teacherForm.username.trim(), password: teacherForm.password, name: teacherForm.name.trim(), subjectIds: teacherForm.subjectIds }]);
+      setSaving(false); toggleModal('teacher', false);
+      return;
+    }
     if (teacherForm.id) {
       const { error } = await supabase.from('teachers').update(payload).eq('id', teacherForm.id);
       if (error) setAdminAlert(error.message); else setTeachers(teachers.map((t: any) => (t.id === teacherForm.id ? { ...t, ...teacherForm } : t)));
@@ -1526,9 +1589,21 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
 
   const saveSubject = async (e: any) => {
     e.preventDefault();
-    if (!supabase) return;
     setSaving(true);
     const payload = { class_id: subjectForm.class_id || null, code: subjectForm.code.trim().toUpperCase(), name: subjectForm.name.trim(), grade_level: subjectForm.grade };
+    if (!supabase) {
+      if (subjectForm.id) {
+        setSubjects(subjects.map((s: any) => (s.id === subjectForm.id ? { ...s, ...payload } : s)));
+        setSelectedBankClassId(payload.class_id || 'UMUM');
+      } else {
+        const newSub = { id: `sub-${Date.now()}`, ...payload };
+        setSubjects([...subjects, newSub]);
+        setSelectedBankClassId(payload.class_id || 'UMUM');
+        setSelectedSubjectId(null);
+      }
+      setSaving(false); toggleModal('subject', false);
+      return;
+    }
     if (subjectForm.id) {
       const { error } = await supabase.from('subjects').update(payload).eq('id', subjectForm.id);
       if (error) setAdminAlert(error.message);
@@ -1543,10 +1618,18 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
 
   const saveExam = async (e: any) => {
     e.preventDefault();
-    if (!supabase) return;
     if (examForm.start_time && examForm.end_time && examForm.end_time <= examForm.start_time) { setAdminAlert('Jam Selesai harus lebih akhir daripada Jam Mulai!'); return; }
     setSaving(true);
     const payload = { subject_id: examForm.subjectId, title: examForm.title.trim(), token: examForm.token.trim().toUpperCase(), duration_minutes: examForm.duration, exam_date: examForm.date || null, start_time: examForm.start_time || null, end_time: examForm.end_time || null, is_active: true };
+    if (!supabase) {
+      if (examForm.id) {
+        setExams(exams.map((ex: any) => ex.id === examForm.id ? { ...ex, ...payload, subjectId: payload.subject_id, date: examForm.date, start_time: examForm.start_time, end_time: examForm.end_time } : ex));
+      } else {
+        setExams([{ id: `ex-${Date.now()}`, subjectId: payload.subject_id, title: payload.title, duration_minutes: payload.duration_minutes, token: payload.token, is_active: true, date: examForm.date, start_time: examForm.start_time, end_time: examForm.end_time }, ...exams]);
+      }
+      setSaving(false); toggleModal('exam', false);
+      return;
+    }
     if (examForm.id) {
       const { error } = await supabase.from('exams').update(payload).eq('id', examForm.id);
       if (error) setAdminAlert(error.message);
@@ -1561,7 +1644,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
 
   const saveQuestion = async (e: any) => {
     e.preventDefault();
-    if (!supabase || !selectedSubjectId) return;
+    if (!selectedSubjectId) return;
 
     const cleanedOptions = questionForm.options.map((t, i) => buildOptionHtml(t, questionForm.option_images[i] || '')).filter(Boolean);
     let payloadJson: any = {};
@@ -1602,71 +1685,164 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
     };
 
     setSaving(true);
+    if (!supabase) {
+      if (questionForm.id) {
+        setQuestions(questions.map((q: any) => q.id === questionForm.id ? { ...q, ...dbPayload } : q));
+      } else {
+        const sameTypeQs = questions.filter((q: any) => q.subjectId === selectedSubjectId && q.question_type === questionForm.question_type);
+        const existingGroupTotalWeight = sameTypeQs.reduce((acc: number, q: any) => acc + getQuestionWeightValue(q), 0);
+        const nextCount = sameTypeQs.length + 1;
+        const adjustedPerItemWeight = sameTypeQs.length > 0 ? Number((existingGroupTotalWeight / nextCount).toFixed(6)) : parsedWeight;
+        const newItem = { id: `q-${Date.now()}`, subjectId: selectedSubjectId, question_type: dbPayload.question_type, question_text: dbPayload.question_text, payload: dbPayload.payload, answer_key: dbPayload.answer_key, weight: adjustedPerItemWeight, order_num: dbPayload.order_num };
+        setQuestions([
+          ...questions.map((q: any) => q.subjectId === selectedSubjectId && q.question_type === questionForm.question_type ? { ...q, weight: adjustedPerItemWeight } : q),
+          newItem
+        ]);
+      }
+      setSaving(false); toggleModal('question', false);
+      return;
+    }
+
     if (questionForm.id) {
       const { error } = await supabase.from('questions').update(dbPayload).eq('id', questionForm.id);
       if (error) setAdminAlert(error.message);
       else setQuestions(questions.map((q: any) => q.id === questionForm.id ? { ...q, ...dbPayload } : q));
     } else {
-      const { data, error } = await supabase.from('questions').insert(dbPayload).select().single();
-      if (error) setAdminAlert(error.message);
-      else if (data) setQuestions([...questions, { id: data.id, examId: data.exam_id, subjectId: data.subject_id, question_type: data.question_type, question_text: data.question_text, payload: data.payload, answer_key: data.answer_key, weight: getQuestionWeightValue(data), order_num: data.order_num }]);
+      const sameTypeQs = questions.filter((q: any) => q.subjectId === selectedSubjectId && q.question_type === questionForm.question_type);
+      const existingGroupTotalWeight = sameTypeQs.reduce((acc: number, q: any) => acc + getQuestionWeightValue(q), 0);
+      const nextCount = sameTypeQs.length + 1;
+      const adjustedPerItemWeight = sameTypeQs.length > 0
+        ? Number((existingGroupTotalWeight / nextCount).toFixed(6))
+        : parsedWeight;
+
+      const { data, error } = await supabase
+        .from('questions')
+        .insert({ ...dbPayload, weight: adjustedPerItemWeight })
+        .select()
+        .single();
+
+      if (error) {
+        setAdminAlert(error.message);
+      } else if (data) {
+        if (sameTypeQs.length > 0) {
+          await supabase
+            .from('questions')
+            .update({ weight: adjustedPerItemWeight })
+            .eq('subject_id', selectedSubjectId)
+            .eq('question_type', questionForm.question_type);
+        }
+        const newItem = {
+          id: data.id,
+          examId: data.exam_id,
+          subjectId: data.subject_id,
+          question_type: data.question_type,
+          question_text: data.question_text,
+          payload: data.payload,
+          answer_key: data.answer_key,
+          weight: adjustedPerItemWeight,
+          order_num: data.order_num
+        };
+        setQuestions([
+          ...questions.map((q: any) =>
+            q.subjectId === selectedSubjectId && q.question_type === questionForm.question_type
+              ? { ...q, weight: adjustedPerItemWeight }
+              : q
+          ),
+          newItem
+        ]);
+      }
     }
     setSaving(false); toggleModal('question', false);
   };
 
-  // Simpan pengaturan bobot soal per tipe untuk mata pelajaran yang sedang dipilih
+  // Simpan pengaturan persentase total bobot soal per tipe untuk mata pelajaran yang sedang dipilih
   const openTypeWeightsModal = () => {
     if (!selectedSubjectId) return;
+    const subjectQs = questions.filter((q: QuestionItem) => q.subjectId === selectedSubjectId);
+    const totalAllWeight = subjectQs.reduce((acc: number, q: QuestionItem) => acc + getQuestionWeightValue(q), 0);
+
     const nextForm: Record<QuestionType, string> = {
-      multiple_choice: String(getSubjectDefaultWeightForType(selectedSubjectId, 'multiple_choice')),
-      complex_multiple_choice: String(getSubjectDefaultWeightForType(selectedSubjectId, 'complex_multiple_choice')),
-      matching: String(getSubjectDefaultWeightForType(selectedSubjectId, 'matching')),
-      short_answer: String(getSubjectDefaultWeightForType(selectedSubjectId, 'short_answer')),
-      essay: String(getSubjectDefaultWeightForType(selectedSubjectId, 'essay'))
+      multiple_choice: '20',
+      complex_multiple_choice: '20',
+      matching: '20',
+      short_answer: '20',
+      essay: '20'
     };
+
+    if (subjectQs.length > 0 && totalAllWeight > 0) {
+      QUESTION_TYPES_LIST.forEach((item) => {
+        const typeQs = subjectQs.filter((q: QuestionItem) => q.question_type === item.type);
+        const typeWeightSum = typeQs.reduce((acc: number, q: QuestionItem) => acc + getQuestionWeightValue(q), 0);
+        const pct = Math.round(((typeWeightSum / totalAllWeight) * 100) * 100) / 100;
+        nextForm[item.type] = String(pct);
+      });
+    }
+
     setTypeWeightsForm(nextForm);
     toggleModal('weight', true);
   };
 
   const saveTypeWeights = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!supabase || !selectedSubjectId) return;
-
-    const parsedWeights: Record<QuestionType, number> = {} as Record<QuestionType, number>;
-    for (const item of QUESTION_TYPES_LIST) {
-      const val = Number(typeWeightsForm[item.type]);
-      if (isNaN(val) || val <= 0) {
-        setAdminAlert(`Bobot untuk tipe "${item.label}" harus berupa angka lebih dari 0.`);
-        return;
-      }
-      parsedWeights[item.type] = val;
-    }
+    if (!selectedSubjectId) return;
 
     const subjectQs = questions.filter((q: QuestionItem) => q.subjectId === selectedSubjectId);
     if (!subjectQs.length) {
       toggleModal('weight', false);
-      setAdminAlert('Belum ada soal di mata pelajaran ini. Pengaturan bobot akan diterapkan saat soal ditambahkan.');
+      setAdminAlert('Belum ada soal di mata pelajaran ini. Silakan tambahkan soal terlebih dahulu sebelum mengatur persentase bobot.');
+      return;
+    }
+
+    const parsedPercentages: Record<QuestionType, number> = {} as Record<QuestionType, number>;
+    let activeTotalPct = 0;
+
+    for (const item of QUESTION_TYPES_LIST) {
+      const val = Number(typeWeightsForm[item.type]);
+      if (isNaN(val) || val < 0) {
+        setAdminAlert(`Persentase untuk tipe "${item.label}" tidak boleh negatif.`);
+        return;
+      }
+      const countOfType = subjectQs.filter((q: QuestionItem) => q.question_type === item.type).length;
+      if (countOfType > 0 && val <= 0) {
+        setAdminAlert(`Persentase untuk tipe "${item.label}" (memiliki ${countOfType} soal) harus lebih dari 0%.`);
+        return;
+      }
+      parsedPercentages[item.type] = val;
+      if (countOfType > 0) activeTotalPct += val;
+    }
+
+    if (Math.abs(activeTotalPct - 100) > 0.01) {
+      setAdminAlert(`Total persentase untuk tipe soal yang tersedia harus tepat 100% (saat ini totalnya ${Math.round(activeTotalPct * 100) / 100}%).`);
       return;
     }
 
     setSaving(true);
     try {
       const typesPresent = Array.from(new Set(subjectQs.map((q: QuestionItem) => q.question_type))) as QuestionType[];
+      const perItemWeightMap: Partial<Record<QuestionType, number>> = {};
+
       for (const qType of typesPresent) {
-        const { error } = await supabase
-          .from('questions')
-          .update({ weight: parsedWeights[qType] })
-          .eq('subject_id', selectedSubjectId)
-          .eq('question_type', qType);
-        if (error) throw error;
+        const countOfType = subjectQs.filter((q: QuestionItem) => q.question_type === qType).length;
+        const perItemWeight = Number((parsedPercentages[qType] / countOfType).toFixed(6));
+        perItemWeightMap[qType] = perItemWeight;
+
+        if (supabase) {
+          const { error } = await supabase
+            .from('questions')
+            .update({ weight: perItemWeight })
+            .eq('subject_id', selectedSubjectId)
+            .eq('question_type', qType);
+          if (error) throw error;
+        }
       }
 
       const updatedQuestions = questions.map((q: QuestionItem) =>
-        q.subjectId === selectedSubjectId ? { ...q, weight: parsedWeights[q.question_type] } : q
+        q.subjectId === selectedSubjectId && perItemWeightMap[q.question_type] !== undefined
+          ? { ...q, weight: perItemWeightMap[q.question_type]! }
+          : q
       );
       setQuestions(updatedQuestions);
 
-      // Hitung ulang nilai sesi ujian yang sudah selesai pada mata pelajaran ini agar sinkron dengan bobot baru
       const subjectExamIds = exams.filter((ex: ExamItem) => ex.subjectId === selectedSubjectId).map((ex: ExamItem) => ex.id);
       const subjectUpdatedQs = updatedQuestions.filter((q: QuestionItem) => q.subjectId === selectedSubjectId);
       const affectedSessions = examSessions.filter(
@@ -1678,11 +1854,13 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
           id: sess.id,
           newScore: computeTotalSessionScore(subjectUpdatedQs, sess.answers)
         }));
-        await Promise.all(
-          scoreUpdates.map((u: { id: string; newScore: number }) =>
-            supabase.from('exam_sessions').update({ score: u.newScore }).eq('id', u.id)
-          )
-        );
+        if (supabase) {
+          await Promise.all(
+            scoreUpdates.map((u: { id: string; newScore: number }) =>
+              supabase.from('exam_sessions').update({ score: u.newScore }).eq('id', u.id)
+            )
+          );
+        }
         const scoreMap = new Map(scoreUpdates.map((u: { id: string; newScore: number }) => [u.id, u.newScore]));
         setExamSessions((prev: ExamSessionItem[]) =>
           prev.map((sess) => (scoreMap.has(sess.id) ? { ...sess, score: scoreMap.get(sess.id)! } : sess))
@@ -1690,7 +1868,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
       }
 
       toggleModal('weight', false);
-      setAdminAlert('Pengaturan bobot soal per tipe berhasil disimpan dan nilai ujian terkait telah diperbarui.');
+      setAdminAlert('Persentase bobot total per tipe soal berhasil disimpan (Total 100%) dan nilai ujian terkait telah diperbarui.');
     } catch (err: any) {
       setAdminAlert(`Gagal menyimpan bobot soal: ${err.message}`);
     } finally {
@@ -1702,7 +1880,11 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
     setAdminConfirm({
       message: 'Apakah Anda yakin ingin menghapus data ini dari database? Aksi ini tidak dapat dibatalkan.',
       action: async () => {
-        if (!supabase) return;
+        if (!supabase) {
+          setter(items.filter((i: any) => i[idKey] !== idVal));
+          if (onAfter) onAfter();
+          return;
+        }
         const { error } = await supabase.from(table).delete().eq(idKey, idVal);
         if (error) setAdminAlert(`Gagal menghapus: ${error.message}`);
         else { setter(items.filter((i: any) => i[idKey] !== idVal)); if (onAfter) onAfter(); }
@@ -1882,17 +2064,17 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
   ));
 
   return (
-    <div className="flex flex-col md:flex-row h-screen bg-slate-50 overflow-hidden">
+    <div className="min-h-screen flex flex-col md:flex-row bg-slate-50">
       {/* Mobile Header & Drawer */}
-      <div className="md:hidden bg-gradient-to-r from-emerald-950 via-emerald-900 to-green-950 text-white px-4 py-3 flex items-center justify-between">
-        <div className="flex items-center font-extrabold text-lg"><ShieldCheck className="mr-2 text-emerald-400" size={24} />{currentUser.role === 'admin' ? 'Admin Panel' : 'Panel Guru'}</div>
-        <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="p-2 rounded-lg bg-emerald-800/70 text-emerald-100"><MenuIcon size={20} /></button>
+      <div className="md:hidden bg-gradient-to-r from-emerald-950 to-emerald-900 text-white p-4 flex justify-between items-center shadow-md sticky top-0 z-30">
+        <div className="flex items-center gap-2 font-extrabold text-lg"><ShieldCheck className="text-emerald-400" size={24} /><span>{currentUser.role === 'admin' ? 'Admin Panel' : 'Panel Guru'}</span></div>
+        <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="p-2 rounded-lg bg-emerald-800/70 text-emerald-100"><MenuIcon size={22} /></button>
       </div>
       {mobileMenuOpen && (
-        <div className="md:hidden bg-gradient-to-b from-emerald-950 via-emerald-900 to-green-950 text-emerald-100 p-4 border-b border-emerald-800 space-y-1 z-30">
+        <div className="md:hidden bg-emerald-950 text-emerald-100 p-4 space-y-2 border-b border-emerald-800 shadow-xl z-20">
           {renderNavItems()}
-          <div className="pt-3 mt-3 border-t border-emerald-800/70 flex gap-2">
-            <button onClick={onRefresh} className="flex-1 px-3 py-2 rounded-xl bg-emerald-800/70 text-emerald-100 text-xs font-bold flex items-center justify-center"><RefreshCw size={14} className="mr-1.5" /> Sinkronkan Data</button>
+          <div className="pt-3 mt-3 border-t border-emerald-800 flex gap-2">
+            <button onClick={() => { onRefresh(); setMobileMenuOpen(false); }} className="flex-1 px-3 py-2 rounded-xl bg-emerald-900 text-emerald-100 text-xs font-bold flex items-center justify-center"><RefreshCw size={14} className="mr-1.5" /> Sinkronkan Data</button>
             <button onClick={() => { localStorage.removeItem('cbt_admin_tab_v1'); onBack(); }} className="flex-1 px-3 py-2 rounded-xl bg-red-950/70 text-red-300 text-xs font-bold flex items-center justify-center"><LogOut size={14} className="mr-1.5" /> Keluar</button>
           </div>
         </div>
@@ -2356,7 +2538,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                         <td className="px-6 py-4 text-center"><span className={`px-3 py-1 rounded-lg font-bold text-xs uppercase ${sess.status === 'completed' ? 'bg-emerald-100 text-emerald-700' : sess.status === 'locked' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>{sess.status}</span></td>
                         <td className="px-6 py-4 text-center font-extrabold text-slate-800 text-lg">{sess.score ?? '-'}</td>
                         <td className="px-6 py-4 text-center">
-                          <button onClick={() => setAdminConfirm({ message: `Reset sesi ujian untuk ${sess.name}? Ini akan menghapus status kunci.`, action: async () => { if (!supabase) return; const { error } = await supabase.from('exam_sessions').delete().eq('id', sess.id); if (error) setAdminAlert(error.message); else setExamSessions(examSessions.filter((s: any) => s.id !== sess.id)); } })} className="p-2 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg font-bold text-xs flex items-center mx-auto transition"><RefreshCw size={14} className="mr-1" /> Reset Login</button>
+                          <button onClick={() => setAdminConfirm({ message: `Reset sesi ujian untuk ${sess.name}? Ini akan menghapus status kunci.`, action: async () => { if (!supabase) { setExamSessions(examSessions.filter((s: any) => s.id !== sess.id)); return; } const { error } = await supabase.from('exam_sessions').delete().eq('id', sess.id); if (error) setAdminAlert(error.message); else setExamSessions(examSessions.filter((s: any) => s.id !== sess.id)); } })} className="p-2 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg font-bold text-xs flex items-center mx-auto transition"><RefreshCw size={14} className="mr-1" /> Reset Login</button>
                         </td>
                       </tr>
                     );
@@ -2767,44 +2949,71 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
           </form>
         </Modal>
 
-        {/* MODAL ATUR BOBOT SOAL PER TIPE */}
+        {/* MODAL ATUR BOBOT SOAL PER TIPE (PERSENTASE TOTAL) */}
         <Modal title={`Atur Bobot Soal per Tipe${activeSubject ? ` - ${activeSubject.name}` : ''}`} isOpen={modals.weight} onClose={() => toggleModal('weight', false)}>
-          <form onSubmit={saveTypeWeights} className="space-y-4">
-            <p className="text-xs text-slate-600 leading-relaxed bg-amber-50 border border-amber-200/80 rounded-2xl p-3.5 font-medium">
-              Tentukan bobot nilai untuk masing-masing tipe soal pada mata pelajaran ini. Sistem akan otomatis menghitung nilai akhir siswa secara proporsional sesuai total bobot seluruh butir soal.
-            </p>
-            <div className="space-y-3">
-              {QUESTION_TYPES_LIST.map((item) => {
-                const countOfType = filteredQuestions.filter((q: QuestionItem) => q.question_type === item.type).length;
-                return (
-                  <div key={item.type} className="flex items-center justify-between gap-4 p-3.5 bg-slate-50 border border-slate-200 rounded-2xl">
-                    <div>
-                      <p className="font-extrabold text-sm text-slate-800">{item.label}</p>
-                      <p className="text-xs text-slate-500 font-medium">{countOfType} butir soal tersedia</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <label className="text-xs font-bold text-slate-500">Bobot:</label>
-                      <input
-                        type="number"
-                        min={0.1}
-                        step="any"
-                        required
-                        className="w-24 px-3 py-2 bg-white border border-slate-300 rounded-xl font-extrabold text-center text-slate-800 focus:border-indigo-500 outline-none"
-                        value={typeWeightsForm[item.type]}
-                        onChange={(e) => setTypeWeightsForm((prev) => ({ ...prev, [item.type]: e.target.value }))}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="flex justify-end gap-3 pt-2">
-              <button type="button" onClick={() => toggleModal('weight', false)} className="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold hover:bg-slate-200 transition">Batal</button>
-              <button type="submit" disabled={saving} className="px-6 py-2.5 rounded-xl bg-indigo-600 text-white font-bold hover:bg-indigo-700 shadow-md transition disabled:opacity-60">
-                {saving ? 'Menyimpan...' : 'Simpan Bobot Soal'}
-              </button>
-            </div>
-          </form>
+          {(() => {
+            const totalPctInput = QUESTION_TYPES_LIST.reduce((acc, item) => {
+              const countOfType = filteredQuestions.filter((q: QuestionItem) => q.question_type === item.type).length;
+              const val = Number(typeWeightsForm[item.type] || 0);
+              return countOfType > 0 && !isNaN(val) ? acc + val : acc;
+            }, 0);
+            const roundedTotal = Math.round(totalPctInput * 100) / 100;
+            const isValidTotal = Math.abs(roundedTotal - 100) <= 0.01;
+
+            return (
+              <form onSubmit={saveTypeWeights} className="space-y-4">
+                <p className="text-xs text-slate-600 leading-relaxed bg-amber-50 border border-amber-200/80 rounded-2xl p-3.5 font-medium">
+                  Masukkan <strong>persentase total (%)</strong> untuk masing-masing tipe soal yang tersedia (total keseluruhan harus <strong>100%</strong>). Sistem akan otomatis membagi persentase tersebut secara merata ke setiap butir soal di tipe terkait.
+                </p>
+                <div className="space-y-3">
+                  {QUESTION_TYPES_LIST.map((item) => {
+                    const countOfType = filteredQuestions.filter((q: QuestionItem) => q.question_type === item.type).length;
+                    const pctVal = Number(typeWeightsForm[item.type] || 0);
+                    const perItemPreview = countOfType > 0 && !isNaN(pctVal) ? Number((pctVal / countOfType).toFixed(3)) : 0;
+
+                    return (
+                      <div key={item.type} className={`flex items-center justify-between gap-4 p-3.5 border rounded-2xl ${countOfType > 0 ? 'bg-slate-50 border-slate-200' : 'bg-slate-50/40 border-slate-100 opacity-60'}`}>
+                        <div>
+                          <p className="font-extrabold text-sm text-slate-800">{item.label}</p>
+                          <p className="text-xs text-slate-500 font-medium">
+                            {countOfType > 0
+                              ? `${countOfType} butir soal • ${perItemPreview} poin / butir`
+                              : '0 butir soal (tidak dihitung)'}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            step="any"
+                            disabled={countOfType === 0}
+                            required={countOfType > 0}
+                            className="w-24 px-3 py-2 bg-white border border-slate-300 rounded-xl font-extrabold text-center text-slate-800 focus:border-indigo-500 outline-none disabled:bg-slate-100"
+                            value={countOfType > 0 ? typeWeightsForm[item.type] : '0'}
+                            onChange={(e) => setTypeWeightsForm((prev) => ({ ...prev, [item.type]: e.target.value }))}
+                          />
+                          <span className="text-sm font-extrabold text-slate-600">%</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className={`p-3 rounded-xl border flex items-center justify-between text-xs font-extrabold ${isValidTotal ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-700'}`}>
+                  <span>Total Persentase Tipe Soal Aktif:</span>
+                  <span>{roundedTotal}% / 100%</span>
+                </div>
+
+                <div className="flex justify-end gap-3 pt-2">
+                  <button type="button" onClick={() => toggleModal('weight', false)} className="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold hover:bg-slate-200 transition">Batal</button>
+                  <button type="submit" disabled={saving || !isValidTotal} className="px-6 py-2.5 rounded-xl bg-indigo-600 text-white font-bold hover:bg-indigo-700 shadow-md transition disabled:opacity-50">
+                    {saving ? 'Menyimpan...' : 'Simpan Bobot Soal'}
+                  </button>
+                </div>
+              </form>
+            );
+          })()}
         </Modal>
 
         <Modal title={`${questionForm.id ? 'Edit' : 'Tambah'} Soal`} isOpen={modals.question} onClose={() => toggleModal('question', false)} maxWidth="max-w-2xl">
@@ -2993,51 +3202,54 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                             </div>
                           </React.Fragment>
                         ))}
-                        {questionForm.pairs.length > 2 && <button type="button" onClick={() => setQuestionForm({ ...questionForm, pairs: questionForm.pairs.filter((_, i) => i !== idx) })} className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg self-end sm:self-center"><Trash2 size={15} /></button>}
+                        {questionForm.pairs.length > 2 && <button type="button" onClick={() => setQuestionForm({ ...questionForm, pairs: questionForm.pairs.filter((_, i) => i !== idx) })} className="p-2 text-red-500 hover:bg-red-50 rounded-lg self-end sm:self-center"><Trash2 size={14} /></button>}
                       </div>
                       {hasPrev && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pl-0 sm:pl-7">
-                          {(['left', 'right'] as const).map((side) => (
-                            <div key={side} className="p-2 bg-white border border-slate-200 rounded-xl text-xs">
-                              <span className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Pratinjau {side === 'left' ? 'Kiri' : 'Kanan'}:</span>
-                              {pair[side] && <div className="font-semibold text-slate-800 leading-relaxed [&_u]:underline [&_u]:underline-offset-[6px] [&_u]:decoration-2" dangerouslySetInnerHTML={{ __html: formatMathHtml(pair[side]) }} />}
-                              {pair[`${side}Image`] && (
-                                <div className="mt-1 flex items-center gap-2">
-                                  <img src={pair[`${side}Image`]} alt="" className="max-h-20 rounded border border-slate-200 object-contain" />
-                                  <button type="button" onClick={() => { const up = [...questionForm.pairs]; up[idx] = { ...up[idx], [`${side}Image`]: '' }; setQuestionForm({ ...questionForm, pairs: up }); }} className="px-2 py-1 bg-red-50 text-red-600 rounded text-[11px] font-bold">Hapus</button>
-                                </div>
-                              )}
-                            </div>
-                          ))}
+                        <div className="ml-0 sm:ml-7 grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                          {(['left', 'right'] as const).map((side) => {
+                            const txt = pair[side];
+                            const img = pair[`${side}Image` as 'leftImage' | 'rightImage'];
+                            if (!img && !/<(sup|sub|u)>|\^\(/.test(txt)) return <div key={side} />;
+                            return (
+                              <div key={side} className="p-2 bg-white border border-slate-200 rounded-xl space-y-1.5">
+                                <span className="text-[10px] font-extrabold text-slate-400 uppercase block">{side === 'left' ? 'Pratinjau Kiri:' : 'Pratinjau Kanan:'}</span>
+                                {/<(sup|sub|u)>|\^\(/.test(txt) && <div className="text-xs font-semibold text-slate-800 [&_u]:underline [&_u]:underline-offset-[4px]" dangerouslySetInnerHTML={{ __html: formatMathHtml(txt) }} />}
+                                {img && (
+                                  <div className="flex items-center justify-between gap-2">
+                                    <img src={img} alt="Gambar Pasangan" className="max-h-20 rounded-lg border border-slate-100 object-contain" />
+                                    <button type="button" onClick={() => { const up = [...questionForm.pairs]; up[idx] = { ...up[idx], [`${side}Image`]: '' }; setQuestionForm({ ...questionForm, pairs: up }); }} className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-[11px] rounded-lg">Hapus</button>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
                       )}
                     </div>
                   );
                 })}
-                <p className="text-[11px] text-slate-500">Saat ujian berlangsung, pilihan jawaban di sisi kanan akan otomatis diacak untuk siswa.</p>
               </div>
             )}
 
             {questionForm.question_type === 'short_answer' && (
               <div className="space-y-2">
-                <label className="block text-xs font-bold text-slate-700 mb-1">Kunci Jawaban Singkat</label>
+                <label className="block text-xs font-bold text-slate-700">Kunci Jawaban Singkat</label>
                 <div className="flex items-center gap-2">
-                  <input required={!questionForm.shortAnswerImage} data-field="shortAnswer" onFocus={(e) => { lastFocusedFieldRef.current = e.currentTarget; }} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" value={questionForm.shortAnswer} onChange={(e) => setQuestionForm({ ...questionForm, shortAnswer: e.target.value })} placeholder="Masukkan kata/angka/pangkat pecahan kunci jawaban (misal: 2^(1/2) atau 2<sup>1/2</sup>)" />
+                  <input required={!questionForm.shortAnswerImage} data-field="shortAnswer" onFocus={(e) => { lastFocusedFieldRef.current = e.currentTarget; }} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" value={questionForm.shortAnswer} onChange={(e) => setQuestionForm({ ...questionForm, shortAnswer: e.target.value })} placeholder="Tuliskan jawaban singkat yang benar..." />
                   <label className="px-3 py-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0 transition">
-                    <ImageIcon size={15} /><span className="hidden sm:inline">Gambar</span>
-                    <input type="file" accept="image/*" className="hidden" disabled={isProcessingImage} onChange={(e) => handleImageUpload(e, (url) => setQuestionForm((p) => ({ ...p, shortAnswerImage: url })))} />
+                    <ImageIcon size={15} /><span>Gambar</span>
+                    <input type="file" accept="image/*" className="hidden" disabled={isProcessingImage} onChange={(e) => handleImageUpload(e, (url) => setQuestionForm({ ...questionForm, shortAnswerImage: url }))} />
                   </label>
                 </div>
-                {(Boolean(questionForm.shortAnswerImage) || /<(sup|sub|u)>|\^\(/.test(questionForm.shortAnswer)) && (
-                  <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex flex-wrap items-center justify-between gap-2">
+                {(questionForm.shortAnswerImage || /<(sup|sub|u)>|\^\(/.test(questionForm.shortAnswer)) && (
+                  <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-2">
                     <div className="space-y-1.5">
-                      {questionForm.shortAnswer && <div className="text-sm font-semibold text-slate-800 leading-relaxed [&_u]:underline [&_u]:underline-offset-[6px] [&_u]:decoration-2" dangerouslySetInnerHTML={{ __html: formatMathHtml(questionForm.shortAnswer) }} />}
-                      {questionForm.shortAnswerImage && <img src={questionForm.shortAnswerImage} alt="Gambar Kunci" className="max-h-24 rounded-lg border border-slate-200 bg-white p-1 object-contain" />}
+                      {/<(sup|sub|u)>|\^\(/.test(questionForm.shortAnswer) && <div className="text-sm font-semibold text-slate-800 [&_u]:underline [&_u]:underline-offset-[6px] [&_u]:decoration-2" dangerouslySetInnerHTML={{ __html: formatMathHtml(questionForm.shortAnswer) }} />}
+                      {questionForm.shortAnswerImage && <img src={questionForm.shortAnswerImage} alt="Gambar Kunci Jawaban" className="max-h-24 rounded-lg border border-slate-200 bg-white p-1 object-contain" />}
                     </div>
-                    {questionForm.shortAnswerImage && <button type="button" onClick={() => setQuestionForm((p) => ({ ...p, shortAnswerImage: '' }))} className="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs rounded-lg flex items-center gap-1 transition"><Trash2 size={12} /> Hapus Gambar</button>}
+                    {questionForm.shortAnswerImage && <button type="button" onClick={() => setQuestionForm({ ...questionForm, shortAnswerImage: '' })} className="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs rounded-lg flex items-center gap-1"><Trash2 size={12} /> Hapus Gambar</button>}
                   </div>
                 )}
-                <p className="text-[11px] text-slate-500">Pencocokan jawaban tidak membedakan huruf besar/kecil (case-insensitive).</p>
               </div>
             )}
 
@@ -3045,65 +3257,57 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
           </form>
         </Modal>
 
-        {/* MODAL KOREKSI NILAI PESERTA */}
-        <Modal title={gradingSession ? `Koreksi Nilai: ${gradingSession.name} (${gradingSession.nis})` : 'Koreksi Nilai'} isOpen={!!gradingSession} onClose={() => setGradingSession(null)} maxWidth="max-w-3xl">
+        {/* MODAL KOREKSI NILAI ESAI & OBJEKTIF */}
+        <Modal title={gradingSession ? `Koreksi Jawaban - ${gradingSession.name} (${gradingSession.nis})` : 'Koreksi Jawaban'} isOpen={!!gradingSession} onClose={() => setGradingSession(null)} maxWidth="max-w-3xl">
           {gradingSession && (() => {
-            const detail = getSessionGradingDetail(gradingSession);
+            const { exam, pgQuestions, essayQuestions, pgCorrectCount, pgScore } = getSessionGradingDetail(gradingSession);
+            let totalW = 0, earnedW = 0;
+            pgQuestions.forEach((q: QuestionItem) => { const w = getQuestionWeightValue(q); totalW += w; earnedW += evaluateObjectiveQuestion(q, gradingSession.answers?.[q.id]) * w; });
+            essayQuestions.forEach((q: QuestionItem) => { const w = getQuestionWeightValue(q); totalW += w; earnedW += (Math.min(100, Math.max(0, Number(essayScoreInputs[q.id] || 0))) / 100) * w; });
+            const previewFinalScore = totalW > 0 ? Math.round((earnedW / totalW) * 100) : Number(gradingSession.score || 0);
+
             return (
-              <form onSubmit={saveGradingScores} className="space-y-5">
-                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-wrap justify-between items-center gap-3">
+              <form onSubmit={saveGradingScores} className="space-y-6">
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap justify-between items-center gap-3">
                   <div>
-                    <p className="text-xs font-bold text-slate-500 uppercase">Paket Ujian</p>
-                    <p className="font-extrabold text-slate-800">{detail.exam?.title || 'Ujian'}</p>
-                    <p className="text-xs text-slate-500 mt-0.5">Kelas: <strong>{gradingSession.className}</strong> • Status: <strong className="uppercase">{gradingSession.status}</strong></p>
+                    <p className="text-xs font-bold text-slate-500 uppercase">{exam?.title || 'Paket Ujian'} • Kelas {gradingSession.className}</p>
+                    <p className="text-sm font-semibold text-slate-700 mt-1">
+                      {pgQuestions.length ? <>Skor Soal Otomatis: <strong className="text-slate-900">{pgScore}</strong> ({pgCorrectCount}/{pgQuestions.length} poin)</> : 'Paket ujian ini tidak memiliki soal objektif.'}
+                    </p>
                   </div>
-                  <div className="flex gap-3">
-                    {detail.pgQuestions.length > 0 && (
-                      <div className="px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-center">
-                        <div className="text-[10px] font-bold text-slate-400 uppercase">Skor Otomatis</div>
-                        <div className="font-extrabold text-slate-800 text-base">{detail.pgScore}</div>
-                      </div>
-                    )}
-                    <div className="px-4 py-2 bg-indigo-50 border border-indigo-200 rounded-xl text-center">
-                      <div className="text-[10px] font-bold text-indigo-500 uppercase">Nilai Akhir Tersimpan</div>
-                      <div className="font-extrabold text-indigo-700 text-lg">{gradingSession.score}</div>
-                    </div>
+                  <div className="text-right">
+                    <span className="block text-[11px] font-bold text-slate-500 uppercase">Pratinjau Nilai Akhir</span>
+                    <span className="text-2xl font-extrabold text-indigo-600">{previewFinalScore}</span>
                   </div>
                 </div>
 
-                {!detail.essayQuestions.length ? (
-                  <div className="p-5 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-800 text-sm font-medium">
-                    Paket ujian ini hanya terdiri dari soal objektif (otomatis) dan tidak memiliki soal uraian/esai. Nilai akhir sudah <strong>100% terinput otomatis ({gradingSession.score})</strong>.
+                {!essayQuestions.length ? (
+                  <div className="p-6 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-2">
+                    <p className="font-extrabold text-emerald-800">Tidak Ada Soal Uraian / Esai pada Ujian Ini</p>
+                    <p className="text-xs text-emerald-700 font-medium">Seluruh soal pada ujian ini dikoreksi otomatis oleh sistem dan berstatus <strong>100% Terinput</strong>.</p>
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <h4 className="font-extrabold text-slate-800 text-sm uppercase tracking-wide">Input Nilai Soal Uraian / Esai (Skala 0 - 100 per Soal)</h4>
-                      <span className="text-xs font-bold text-slate-500">{Object.values(essayScoreInputs).filter((v) => v !== undefined && v.trim() !== '').length} / {detail.essayQuestions.length} Terisi</span>
-                    </div>
-
-                    {detail.essayQuestions.map((eq: QuestionItem, idx: number) => {
+                    <h4 className="font-extrabold text-slate-800 text-sm uppercase tracking-wider">Daftar Jawaban Soal Uraian / Esai ({essayQuestions.length} Soal)</h4>
+                    {essayQuestions.map((eq: QuestionItem, idx: number) => {
                       const studentAnswer = gradingSession.answers?.[eq.id];
+                      const currentInput = essayScoreInputs[eq.id] ?? '';
                       return (
-                        <div key={eq.id} className="border border-slate-200 rounded-2xl p-4 bg-white space-y-3 shadow-2xs">
-                          <div className="flex justify-between items-start gap-3 border-b border-slate-100 pb-2.5">
-                            <div className="flex-1">
-                              <div className="flex items-center gap-2 mb-1">
-                                <span className="text-xs font-extrabold text-indigo-600 uppercase">Soal Esai #{idx + 1}</span>
-                                <span className="text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-md">Bobot: {getQuestionWeightValue(eq)}</span>
-                              </div>
-                              <div className="text-sm font-semibold text-slate-800 whitespace-pre-wrap leading-loose [&_img]:max-w-full [&_img]:max-h-56 [&_img]:rounded-xl [&_img]:my-2 [&_u]:underline [&_u]:underline-offset-[6px] [&_u]:decoration-2" dangerouslySetInnerHTML={{ __html: formatMathHtml(eq.question_text) }} />
-                            </div>
-                            <div className="w-32 shrink-0">
-                              <label className="block text-[11px] font-bold text-slate-500 mb-1">Nilai (0-100)</label>
-                              <input type="number" min={0} max={100} step="any" placeholder="0 - 100" className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-extrabold text-center text-slate-800 focus:border-indigo-500 focus:bg-white outline-none" value={essayScoreInputs[eq.id] ?? ''} onChange={(e) => setEssayScoreInputs((prev) => ({ ...prev, [eq.id]: e.target.value }))} />
+                        <div key={eq.id} className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3 shadow-2xs">
+                          <div className="flex flex-wrap justify-between items-start gap-2 border-b border-slate-100 pb-2">
+                            <span className="text-xs font-extrabold bg-indigo-100 text-indigo-700 px-2.5 py-1 rounded-lg">Soal Esai No. {idx + 1} (Bobot: {getQuestionWeightValue(eq)})</span>
+                            <div className="flex items-center gap-2">
+                              <label className="text-xs font-bold text-slate-600">Nilai (0 - 100):</label>
+                              <input type="number" min={0} max={100} step="any" placeholder="0-100" className="w-24 px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl font-extrabold text-center text-slate-800 focus:border-indigo-500 focus:bg-white outline-none" value={currentInput} onChange={(e) => setEssayScoreInputs((prev) => ({ ...prev, [eq.id]: e.target.value }))} />
                             </div>
                           </div>
                           <div>
-                            <span className="text-[11px] font-bold text-slate-400 uppercase block mb-1">Jawaban Siswa:</span>
-                            <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl text-sm text-slate-700 whitespace-pre-wrap min-h-[52px]">
-                              {studentAnswer && String(studentAnswer).trim() !== '' ? String(studentAnswer) : <span className="italic text-slate-400">Siswa tidak mengisi jawaban pada soal ini.</span>}
-                            </div>
+                            <p className="text-[11px] font-bold text-slate-400 uppercase mb-1">Pertanyaan:</p>
+                            <div className="text-sm font-medium text-slate-700 whitespace-pre-wrap leading-loose [&_u]:underline [&_u]:underline-offset-[6px] [&_u]:decoration-2" dangerouslySetInnerHTML={{ __html: formatMathHtml(eq.question_text) }} />
+                          </div>
+                          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                            <p className="text-[11px] font-bold text-indigo-600 uppercase mb-1">Jawaban Siswa:</p>
+                            {studentAnswer && String(studentAnswer).trim() ? <p className="text-sm text-slate-800 whitespace-pre-wrap leading-relaxed font-medium">{String(studentAnswer)}</p> : <p className="text-xs italic text-slate-400">(Siswa tidak mengisi jawaban untuk soal ini)</p>}
                           </div>
                         </div>
                       );
@@ -3111,9 +3315,9 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                   </div>
                 )}
 
-                <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
-                  <button type="button" onClick={() => setGradingSession(null)} className="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold hover:bg-slate-200 transition">Batal</button>
-                  <button type="submit" disabled={saving} className="px-6 py-2.5 rounded-xl bg-indigo-600 text-white font-bold hover:bg-indigo-700 shadow-md transition disabled:opacity-60">{saving ? 'Menyimpan...' : 'Simpan & Hitung Nilai Akhir'}</button>
+                <div className="flex justify-end gap-3 pt-2 border-t border-slate-100">
+                  <button type="button" onClick={() => setGradingSession(null)} className="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold hover:bg-slate-200 transition">Tutup</button>
+                  {essayQuestions.length > 0 && <button type="submit" disabled={saving} className="px-6 py-2.5 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-700 shadow-md transition disabled:opacity-60">{saving ? 'Menyimpan...' : 'Simpan Hasil Koreksi'}</button>}
                 </div>
               </form>
             );
@@ -3122,14 +3326,14 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
 
         <Modal title="Informasi" isOpen={!!adminAlert} onClose={() => setAdminAlert(null)}>
           <p className="mb-6 text-slate-700 font-medium leading-relaxed">{adminAlert}</p>
-          <div className="flex justify-end"><button onClick={() => setAdminAlert(null)} className="px-6 py-2.5 rounded-xl bg-indigo-600 text-white font-bold hover:bg-indigo-700 transition">OK</button></div>
+          <div className="flex justify-end"><button onClick={() => setAdminAlert(null)} className="px-6 py-2.5 rounded-xl bg-indigo-600 text-white font-bold hover:bg-indigo-700 transition">Tutup</button></div>
         </Modal>
 
-        <Modal title="Konfirmasi Aksi" isOpen={!!adminConfirm} onClose={() => setAdminConfirm(null)}>
+        <Modal title="Konfirmasi" isOpen={!!adminConfirm} onClose={() => setAdminConfirm(null)}>
           <p className="mb-6 text-slate-700 font-medium leading-relaxed">{adminConfirm?.message}</p>
           <div className="flex gap-3 justify-end">
             <button onClick={() => setAdminConfirm(null)} className="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold hover:bg-slate-200 transition">Batal</button>
-            <button onClick={async () => { const act = adminConfirm?.action; setAdminConfirm(null); if (act) await act(); }} className="px-5 py-2.5 rounded-xl bg-red-600 text-white font-bold hover:bg-red-700 shadow-md transition">Ya, Lanjutkan</button>
+            <button onClick={async () => { const fn = adminConfirm?.action; setAdminConfirm(null); if (fn) await fn(); }} className="px-5 py-2.5 rounded-xl bg-red-600 text-white font-bold hover:bg-red-700 shadow-md transition">Ya, Lanjutkan</button>
           </div>
         </Modal>
       </main>
