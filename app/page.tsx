@@ -16,11 +16,11 @@ const MIN_EXAM_DURATION_SECONDS = 30 * 60;
 const AUTOSAVE_BASE_MS = 45000;
 
 const MATH_SYMBOL_GROUPS = [
-  { label: 'Pangkat & Indeks', symbols: ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹', 'ⁿ', '⁻', '⁺', '⁽', '⁾', '⁄', '¹⁄₂', '¹⁄₃', '²⁄₃', '¹⁄₄', '³⁄₄', '¹⁄₅', '²⁄₅', '³⁄₅', '⁴⁄₅', '¹⁄₆', '⁵⁄₆', '¹⁄₈', '³⁄₈', '⁵⁄₈', '⁷⁄₈', 'ᵃ⁄ᵇ', '₀', '₁', '₂', '₃', '₄', '₅', 'ₙ'] },
-  { label: 'Operator & Relasi', symbols: ['×', '÷', '±', '∓', '·', '≠', '≈', '≡', '≤', '≥', '<', '>', '∝'] },
-  { label: 'Akar, Pecahan & Kalkulus', symbols: ['√', '∛', '∜', '½', '⅓', '⅔', '¼', '¾', '⅕', '⅖', '⅗', '⅘', '⅙', '⅚', '⅛', '⅜', '⅝', '⅞', '∑', '∏', '∫', '∂', '∆', '∞'] },
-  { label: 'Sudut & Yunani', symbols: ['°', '′', '″', '∠', '⊥', '∥', '△', '□', '○', 'π', 'θ', 'α', 'β', 'γ', 'δ', 'λ', 'μ', 'ρ', 'σ', 'φ', 'ω', 'Ω'] },
-  { label: 'Himpunan & Logika', symbols: ['∈', '∉', '⊂', '⊄', '⊆', '⊇', '∪', '∩', '∅', '∀', '∃', '⇒', '⇔', '∧', '∨', '¬', '∴'] }
+  { label: 'Pangkat & Indeks', symbols: ['', '¹', '²', '³', '', '', '', '', '', '', '', '', '', '', '', '', '¹', '¹', '²', '¹', '³', '¹', '²', '³', '', '¹', '', '¹', '³', '', '', '', '', '', '', '', '', '', ''] },
+  { label: 'Operator & Relasi', symbols: ['×', '÷', '±', '', '·', '', '', '', '', '', '<', '>', ''] },
+  { label: 'Akar, Pecahan & Kalkulus', symbols: ['', '', '', '½', '', '', '¼', '¾', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''] },
+  { label: 'Sudut & Yunani', symbols: ['°', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''] },
+  { label: 'Himpunan & Logika', symbols: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '¬', ''] }
 ];
 
 const QUESTION_TYPES_LIST: { type: QuestionType; label: string; defaultWeight: number }[] = [
@@ -38,17 +38,19 @@ const DEMO_CLASSES: ClassItem[] = [
 ];
 const DEMO_SUBJECTS: SubjectItem[] = [
   { id: 'sub-1', class_id: 'cls-1', code: 'MTK', name: 'Matematika', grade_level: 'X' },
-  { id: 'sub-2', class_id: 'cls-1', code: 'BIN', name: 'Bahasa Indonesia', grade_level: 'X' }
+  { id: 'sub-2', class_id: 'cls-2', code: 'BIN', name: 'Bahasa Indonesia', grade_level: 'XI' }
 ];
 const DEMO_STUDENTS: StudentItem[] = [
   { nis: '2026001', name: 'Ahmad Fauzi', classId: 'cls-1', className: 'X TKJ 1' },
-  { nis: '2026002', name: 'Siti Aisyah', classId: 'cls-1', className: 'X TKJ 1' }
+  { nis: '2026002', name: 'Siti Aisyah', classId: 'cls-1', className: 'X TKJ 1' },
+  { nis: '2026003', name: 'Rizky Pratama', classId: 'cls-2', className: 'XI RPL 1' }
 ];
 const DEMO_TEACHERS: TeacherItem[] = [
   { id: 'tch-1', username: 'guru1', password: '123', name: 'Budi Santoso, S.Pd.', subjectIds: ['sub-1'] }
 ];
 const DEMO_EXAMS: ExamItem[] = [
-  { id: 'ex-1', subjectId: 'sub-1', title: 'Sumatif Akhir Semester Matematika', duration_minutes: 90, token: 'UJIAN1', is_active: true, date: '', start_time: '', end_time: '' }
+  { id: 'ex-1', subjectId: 'sub-1', title: 'Sumatif Akhir Semester Matematika', duration_minutes: 90, token: 'UJIAN1', is_active: true, date: '2026-12-07', start_time: '07:30', end_time: '09:00' },
+  { id: 'ex-2', subjectId: 'sub-2', title: 'Sumatif Akhir Semester Bahasa Indonesia', duration_minutes: 90, token: 'UJIAN2', is_active: true, date: '2026-12-08', start_time: '09:30', end_time: '11:00' }
 ];
 const DEMO_QUESTIONS: QuestionItem[] = [
   {
@@ -56,7 +58,7 @@ const DEMO_QUESTIONS: QuestionItem[] = [
     examId: 'ex-1',
     subjectId: 'sub-1',
     question_type: 'multiple_choice',
-    question_text: 'Hasil dari 2<sup>3</sup> + √16 adalah ...',
+    question_text: 'Hasil dari 2<sup>3</sup> + 16 adalah ...',
     payload: { options: ['10', '12', '14', '16', '18'] },
     answer_key: { correct: '12' },
     weight: 40,
@@ -85,6 +87,17 @@ const DEMO_SESSIONS: ExamSessionItem[] = [
     score: 85,
     violations: 0,
     answers: { 'q-1': '12', 'q-2': 'Difaktorkan menjadi (x - 2)(x - 3) = 0 sehingga x = 2 atau x = 3.' }
+  },
+  {
+    id: 'sess-2',
+    examId: 'ex-2',
+    nis: '2026003',
+    name: 'Rizky Pratama',
+    className: 'XI RPL 1',
+    status: 'in_progress',
+    score: 0,
+    violations: 0,
+    answers: {}
   }
 ];
 
@@ -124,6 +137,7 @@ const ImageIcon = (p: any) => <IconBase {...p}><rect width="18" height="18" x="3
 const SigmaIcon = (p: any) => <IconBase {...p}><path d="M18 7V4H6l6 8-6 8h12v-3" /></IconBase>;
 const SlidersIcon = (p: any) => <IconBase {...p}><line x1="4" x2="4" y1="21" y2="14" /><line x1="4" x2="4" y1="10" y2="3" /><line x1="12" x2="12" y1="21" y2="12" /><line x1="12" x2="12" y1="8" y2="3" /><line x1="20" x2="20" y1="21" y2="16" /><line x1="20" x2="20" y1="12" y2="3" /><line x1="1" x2="7" y1="14" y2="14" /><line x1="9" x2="15" y1="8" y2="8" /><line x1="17" x2="23" y1="16" y2="16" /></IconBase>;
 const Printer = (p: any) => <IconBase {...p}><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect width="12" height="8" x="6" y="14" /></IconBase>;
+const ArrowUpDown = (p: any) => <IconBase {...p}><path d="m21 16-4 4-4-4" /><path d="M17 20V4" /><path d="m3 8 4-4 4 4" /><path d="M7 4v16" /></IconBase>;
 
 // ==========================================
 // 2. DATA TYPES & HELPER FUNCTIONS
@@ -138,6 +152,28 @@ interface ExamItem { id: string; subjectId: string; title: string; duration_minu
 interface QuestionItem { id: string; examId?: string | null; subjectId: string; question_type: QuestionType; question_text: string; payload: any; answer_key: any; weight: number; order_num: number; }
 interface ExamSessionItem { id: string; examId: string; nis: string; name: string; className: string; status: string; score: number; violations: number; answers: Record<string, any>; }
 interface ClassRecapRow { no: number; nis: string; name: string; className: string; scoresBySubject: Record<string, number | null>; total: number | string; average: string; }
+
+const computeExamEndTimeMs = (startedAtMs: number, durationMinutes: number, examDate?: string | null, endTimeStr?: string | null) => {
+  let endTime = startedAtMs + durationMinutes * 60 * 1000;
+  if (examDate && endTimeStr) {
+    const [y, m, d] = examDate.split('-').map(Number);
+    const [endH, endM] = endTimeStr.split(':').map(Number);
+    if (!isNaN(y) && !isNaN(m) && !isNaN(d) && !isNaN(endH) && !isNaN(endM)) {
+      endTime = Math.min(endTime, new Date(y, m - 1, d, endH, endM, 59).getTime());
+    }
+  }
+  return endTime;
+};
+
+const addMinutesToTimeString = (timeStr: string, minutesToAdd: number) => {
+  if (!timeStr) return '';
+  const [hStr, mStr] = timeStr.split(':');
+  const h = Number(hStr);
+  const m = Number(mStr);
+  if (isNaN(h) || isNaN(m)) return timeStr;
+  const totalMinutes = Math.min(23 * 60 + 59, Math.max(0, h * 60 + m + minutesToAdd));
+  return `${String(Math.floor(totalMinutes / 60)).padStart(2, '0')}:${String(totalMinutes % 60).padStart(2, '0')}`;
+};
 
 const compressImageToDataUrl = (file: File, maxWidth = 800, quality = 0.82): Promise<string> =>
   new Promise((resolve, reject) => {
@@ -508,9 +544,14 @@ export default function CBTApp() {
         setCurrentUser(saved.currentUser);
         setView('admin');
       } else if (saved?.view === 'exam' && saved.session) {
-        setSession(saved.session);
-        setView('exam');
-        setIsInitializing(false);
+        if (saved.session.endTime && Date.now() > saved.session.endTime) {
+          localStorage.removeItem(AUTH_STORAGE_KEY);
+          setIsInitializing(false);
+        } else {
+          setSession(saved.session);
+          setView('exam');
+          setIsInitializing(false);
+        }
       } else {
         setIsInitializing(false);
       }
@@ -575,6 +616,7 @@ export default function CBTApp() {
       {view === 'exam' && (
         <ExamView
           session={session}
+          exams={exams}
           demoQuestions={questions}
           onFinish={(finalScore?: number, finalAnswers?: Record<string, any>) => {
             if (!supabase && session && finalScore !== undefined) {
@@ -656,6 +698,14 @@ function LoginView({ exams = [], subjects = [], students = [], teachers = [], on
           if (!nis.trim() || !name.trim()) { setError('NIS dan Nama wajib diisi!'); return; }
           const sub = subjects.find((s: SubjectItem) => s.id === ex.subjectId);
           const st = students.find((s: StudentItem) => s.nis === nis.trim());
+          if (students.length > 0 && !st) {
+            setError('NIS tidak terdaftar di sistem! Periksa kembali nomor peserta Anda.');
+            return;
+          }
+          if (sub?.class_id && st && st.classId !== sub.class_id) {
+            setError(`Token ini bukan untuk kelas Anda (${st.className}). Pastikan Anda memasukkan token sesuai jadwal kelas Anda!`);
+            return;
+          }
           const startedAtMs = Date.now() - MIN_EXAM_DURATION_SECONDS * 1000;
           onStudentLogin({
             sessionId: `demo-sess-${Date.now()}`,
@@ -694,9 +744,22 @@ function LoginView({ exams = [], subjects = [], students = [], teachers = [], on
 
         const [existingSessionRes, subjectRes, studentRes] = await Promise.all([
           supabase.from('exam_sessions').select('*').eq('exam_id', examData.id).eq('nis', nis.trim()).maybeSingle(),
-          supabase.from('subjects').select('name').eq('id', examData.subject_id).maybeSingle(),
-          supabase.from('students').select('classes(name)').eq('nis', nis.trim()).maybeSingle()
+          supabase.from('subjects').select('name, class_id').eq('id', examData.subject_id).maybeSingle(),
+          supabase.from('students').select('nis, name, class_id, classes(name)').eq('nis', nis.trim()).maybeSingle()
         ]);
+
+        const studentData = studentRes.data as any;
+        if (!studentData) {
+          setError('NIS tidak terdaftar di sistem! Periksa kembali nomor peserta Anda.');
+          return;
+        }
+
+        const subjectData = subjectRes.data as any;
+        const resolvedClassName = studentData?.classes?.name || 'Umum';
+        if (subjectData?.class_id && studentData.class_id !== subjectData.class_id) {
+          setError(`Token ujian ini bukan untuk kelas Anda (${resolvedClassName}). Pastikan Anda memasukkan token sesuai jadwal ujian kelas Anda!`);
+          return;
+        }
 
         const existingSession = existingSessionRes.data;
         if (existingSession && ['completed', 'locked'].includes(existingSession.status)) {
@@ -704,8 +767,7 @@ function LoginView({ exams = [], subjects = [], students = [], teachers = [], on
           return;
         }
 
-        const subjectName = subjectRes.data?.name || 'Mata Pelajaran';
-        const resolvedClassName = (studentRes.data as any)?.classes?.name || 'Umum';
+        const subjectName = subjectData?.name || 'Mata Pelajaran';
         let activeSessionId = existingSession?.id;
         let startedAtMs = existingSession?.started_at ? new Date(existingSession.started_at).getTime() : Date.now();
 
@@ -718,12 +780,7 @@ function LoginView({ exams = [], subjects = [], students = [], teachers = [], on
           startedAtMs = newSession.started_at ? new Date(newSession.started_at).getTime() : Date.now();
         }
 
-        let endTime = startedAtMs + examData.duration_minutes * 60 * 1000;
-        if (examData.exam_date && examData.end_time) {
-          const [y, m, d] = examData.exam_date.split('-').map(Number);
-          const [endH, endM] = examData.end_time.split(':').map(Number);
-          endTime = Math.min(endTime, new Date(y, m - 1, d, endH, endM, 59).getTime());
-        }
+        const endTime = computeExamEndTimeMs(startedAtMs, examData.duration_minutes, examData.exam_date, examData.end_time);
 
         onStudentLogin({
           sessionId: activeSessionId, examId: examData.id, subjectId: examData.subject_id,
@@ -833,10 +890,11 @@ function LoginView({ exams = [], subjects = [], students = [], teachers = [], on
 // ==========================================
 // 5. EXAM VIEW & ANTI-CHEAT
 // ==========================================
-function ExamView({ session, demoQuestions = [], onFinish }: any) {
+function ExamView({ session, exams = [], demoQuestions = [], onFinish }: any) {
   const [questions, setQuestions] = useState<any[]>([]);
   const [answers, setAnswers] = useState<Record<string, any>>(session.initialAnswers || {});
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [endTimeMs, setEndTimeMs] = useState<number>(() => session.endTime || Date.now() + session.duration * 60 * 1000);
   const [timeLeft, setTimeLeft] = useState(() => session.endTime ? Math.max(0, Math.floor((session.endTime - Date.now()) / 1000)) : session.duration * 60);
   const [startedAtMs, setStartedAtMs] = useState(() => session.startedAt || Date.now());
   const [finishWaitLeft, setFinishWaitLeft] = useState(() => Math.max(0, MIN_EXAM_DURATION_SECONDS - Math.floor((Date.now() - (session.startedAt || Date.now())) / 1000)));
@@ -851,9 +909,37 @@ function ExamView({ session, demoQuestions = [], onFinish }: any) {
   const isSyncingRef = useRef(false);
   const answersRef = useRef<Record<string, any>>(session.initialAnswers || {});
   const violationsRef = useRef(session.initialViolations || 0);
+  const startedAtRef = useRef<number>(session.startedAt || Date.now());
+  const endTimeRef = useRef<number>(session.endTime || Date.now() + session.duration * 60 * 1000);
 
   useEffect(() => { answersRef.current = answers; }, [answers]);
   useEffect(() => { violationsRef.current = violations; }, [violations]);
+  useEffect(() => { startedAtRef.current = startedAtMs; }, [startedAtMs]);
+  useEffect(() => { endTimeRef.current = endTimeMs; }, [endTimeMs]);
+
+  const applyExamScheduleUpdate = useCallback((durationMinutes: number, examDate?: string | null, examEndTime?: string | null, notify = false) => {
+    const updatedEndMs = computeExamEndTimeMs(startedAtRef.current, durationMinutes, examDate, examEndTime);
+    const diffMinutes = Math.round((updatedEndMs - endTimeRef.current) / 60000);
+    if (updatedEndMs !== endTimeRef.current) {
+      endTimeRef.current = updatedEndMs;
+      setEndTimeMs(updatedEndMs);
+      setTimeLeft(Math.max(0, Math.floor((updatedEndMs - Date.now()) / 1000)));
+      try {
+        const saved = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) || 'null');
+        if (saved?.view === 'exam' && saved.session) {
+          saved.session.duration = durationMinutes;
+          saved.session.endTime = updatedEndMs;
+          localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(saved));
+        }
+      } catch {}
+      if (notify && diffMinutes > 0) {
+        setAlertModal({
+          title: 'Penambahan Waktu Ujian',
+          message: `Pengawas / Admin telah menambahkan waktu ujian sebesar +${diffMinutes} menit karena kendala teknis. Sisa waktu Anda telah diperbarui secara otomatis.`
+        });
+      }
+    }
+  }, []);
 
   useEffect(() => {
     const loadQuestions = async () => {
@@ -863,8 +949,19 @@ function ExamView({ session, demoQuestions = [], onFinish }: any) {
         setLoading(false);
         return;
       }
-      const { data: latestSession, error: sessErr } = await supabase.from('exam_sessions').select('*').eq('id', session.sessionId).maybeSingle();
-      if (sessErr || !latestSession || ['completed', 'locked'].includes(latestSession.status)) {
+      const [latestSessionRes, latestExamRes] = await Promise.all([
+        supabase.from('exam_sessions').select('*').eq('id', session.sessionId).maybeSingle(),
+        supabase.from('exams').select('duration_minutes, exam_date, end_time').eq('id', session.examId).maybeSingle()
+      ]);
+      const latestSession = latestSessionRes.data;
+      if (latestSessionRes.error || !latestSession || ['completed', 'locked'].includes(latestSession.status)) {
+        localStorage.removeItem(`cbt_ans_${session.sessionId}`);
+        onFinish();
+        return;
+      }
+      const { data: studentCheck } = await supabase.from('students').select('class_id').eq('nis', session.nis).maybeSingle();
+      const { data: subjectCheck } = await supabase.from('subjects').select('class_id').eq('id', session.subjectId).maybeSingle();
+      if (studentCheck && subjectCheck?.class_id && studentCheck.class_id !== subjectCheck.class_id) {
         localStorage.removeItem(`cbt_ans_${session.sessionId}`);
         onFinish();
         return;
@@ -872,9 +969,13 @@ function ExamView({ session, demoQuestions = [], onFinish }: any) {
       if (latestSession.started_at) {
         const dbStartedMs = new Date(latestSession.started_at).getTime();
         if (!isNaN(dbStartedMs)) {
+          startedAtRef.current = dbStartedMs;
           setStartedAtMs(dbStartedMs);
           setFinishWaitLeft(Math.max(0, MIN_EXAM_DURATION_SECONDS - Math.floor((Date.now() - dbStartedMs) / 1000)));
         }
+      }
+      if (latestExamRes.data) {
+        applyExamScheduleUpdate(latestExamRes.data.duration_minutes, latestExamRes.data.exam_date, latestExamRes.data.end_time, false);
       }
       setViolations(latestSession.violations || 0);
       const { data, error } = await supabase.from('student_questions').select('*').eq('subject_id', session.subjectId).order('order_num');
@@ -888,7 +989,27 @@ function ExamView({ session, demoQuestions = [], onFinish }: any) {
       setLoading(false);
     };
     loadQuestions();
-  }, [session, demoQuestions, onFinish]);
+  }, [session, demoQuestions, onFinish, applyExamScheduleUpdate]);
+
+  useEffect(() => {
+    if (!supabase) {
+      const currentExam = exams.find((e: any) => e.id === session.examId);
+      if (currentExam) {
+        applyExamScheduleUpdate(currentExam.duration_minutes, currentExam.date, currentExam.end_time, true);
+      }
+      return;
+    }
+    const examChannel = supabase
+      .channel(`exam-time-ext-${session.examId}`)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'exams', filter: `id=eq.${session.examId}` }, (payload) => {
+        const updated = payload.new as any;
+        if (updated) {
+          applyExamScheduleUpdate(updated.duration_minutes, updated.exam_date, updated.end_time, true);
+        }
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(examChannel); };
+  }, [session.examId, exams, applyExamScheduleUpdate]);
 
   useEffect(() => {
     const updateWait = () => setFinishWaitLeft(Math.max(0, MIN_EXAM_DURATION_SECONDS - Math.floor((Date.now() - startedAtMs) / 1000)));
@@ -976,10 +1097,19 @@ function ExamView({ session, demoQuestions = [], onFinish }: any) {
   }, [isLocked, syncToSupabase, submitExam]);
 
   useEffect(() => {
-    if (timeLeft <= 0) { submitExam(); return; }
-    const timerId = setInterval(() => setTimeLeft((prev) => prev - 1), 1000);
+    const remaining = Math.max(0, Math.floor((endTimeMs - Date.now()) / 1000));
+    setTimeLeft(remaining);
+    if (remaining <= 0) { submitExam(); return; }
+    const timerId = setInterval(() => {
+      const nextRem = Math.max(0, Math.floor((endTimeMs - Date.now()) / 1000));
+      setTimeLeft(nextRem);
+      if (nextRem <= 0) {
+        clearInterval(timerId);
+        submitExam();
+      }
+    }, 1000);
     return () => clearInterval(timerId);
-  }, [timeLeft, submitExam]);
+  }, [endTimeMs, submitExam]);
 
   useEffect(() => {
     const jitteredIntervalMs = AUTOSAVE_BASE_MS + Math.floor(Math.random() * 5000);
@@ -1129,7 +1259,7 @@ function ExamView({ session, demoQuestions = [], onFinish }: any) {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-xs font-bold text-slate-500 mr-1">Bantuan Pangkat & Simbol:</span>
                         <button type="button" onClick={() => handleAnswerChange(currentQ.id, `${val}^(1/2)`)} className="px-2.5 py-1 bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-700 rounded-lg text-xs font-extrabold border border-slate-200 transition">x<sup>a/b</sup> Pangkat Pecahan</button>
-                        {['⁰', '¹', '²', '³', '⁴', '⁵', '⁻', '⁄', '√', 'π', '°'].map((sym) => (
+                        {['', '¹', '²', '³', '', '', '', '', '', '', '°'].map((sym) => (
                           <button key={sym} type="button" onClick={() => handleAnswerChange(currentQ.id, `${val}${sym}`)} className="min-w-[30px] h-7 px-2 bg-white hover:bg-indigo-600 hover:text-white text-slate-700 border border-slate-200 rounded-lg font-bold text-xs transition">{sym}</button>
                         ))}
                       </div>
@@ -1253,13 +1383,17 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
   const [saving, setSaving] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  // Sorting states untuk menu Jadwal & Ujian serta Live Monitoring
+  const [examSortBy, setExamSortBy] = useState<'default' | 'date_asc' | 'date_desc' | 'time_asc' | 'time_desc' | 'class_asc' | 'class_desc'>('default');
+  const [monitoringSortBy, setMonitoringSortBy] = useState<'default' | 'date_asc' | 'date_desc' | 'time_asc' | 'time_desc' | 'class_asc' | 'class_desc'>('default');
+
   useEffect(() => {
     if (currentUser?.role === 'teacher' && ['teachers', 'classes', 'students'].includes(activeTab)) { setActiveTab('monitoring'); return; }
     try { localStorage.setItem('cbt_admin_tab_v1', activeTab); } catch {}
   }, [activeTab, currentUser?.role]);
 
   // Modal & Form States
-  const [modals, setModals] = useState({ teacher: false, class: false, student: false, subject: false, exam: false, question: false, weight: false, printCard: false });
+  const [modals, setModals] = useState({ teacher: false, class: false, student: false, subject: false, exam: false, addTime: false, question: false, weight: false, printCard: false });
   const toggleModal = (key: keyof typeof modals, open: boolean) => setModals((p) => ({ ...p, [key]: open }));
 
   const [classForm, setClassForm] = useState({ id: '', name: '' });
@@ -1274,6 +1408,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
   const [subjectForm, setSubjectForm] = useState({ id: '', code: '', name: '', grade: '', class_id: '' });
   const [teacherForm, setTeacherForm] = useState({ id: '', username: '', password: '', name: '', subjectIds: [] as string[] });
   const [examForm, setExamForm] = useState({ id: '', title: '', subjectId: '', token: '', duration: 90, date: '', start_time: '', end_time: '' });
+  const [addTimeForm, setAddTimeForm] = useState({ examId: '', extraMinutes: 15, extendEndTime: true, reason: '' });
 
   const defaultQuestionForm = {
     id: '', question_type: 'multiple_choice' as QuestionType, question_text: '', question_images: [] as string[],
@@ -1307,6 +1442,65 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
   const visibleSubjectIds = visibleSubjects.map((s: any) => s.id);
   const visibleExams = currentUser.role === 'teacher' ? exams.filter((e: any) => visibleSubjectIds.includes(e.subjectId)) : exams;
   const visibleExamIds = visibleExams.map((e: any) => e.id);
+
+  // Helper sorting untuk Jadwal & Ujian dan Live Monitoring
+  const getExamClassName = (ex: any) => {
+    const sub = subjects.find((s: any) => s.id === ex?.subjectId);
+    const cls = classes.find((c: any) => c.id === sub?.class_id);
+    return cls?.name || 'Umum';
+  };
+
+  const sortExamsList = (list: any[], sortMode: string) => {
+    if (sortMode === 'default') return list;
+    return [...list].sort((a, b) => {
+      if (sortMode === 'date_asc' || sortMode === 'date_desc') {
+        const da = a.date || '9999-12-31';
+        const db = b.date || '9999-12-31';
+        const cmp = da.localeCompare(db) || (a.start_time || '').localeCompare(b.start_time || '');
+        return sortMode === 'date_asc' ? cmp : -cmp;
+      }
+      if (sortMode === 'time_asc' || sortMode === 'time_desc') {
+        const ta = a.start_time?.substring(0, 5) || '99:99';
+        const tb = b.start_time?.substring(0, 5) || '99:99';
+        const cmp = ta.localeCompare(tb) || (a.date || '').localeCompare(b.date || '');
+        return sortMode === 'time_asc' ? cmp : -cmp;
+      }
+      if (sortMode === 'class_asc' || sortMode === 'class_desc') {
+        const ca = getExamClassName(a);
+        const cb = getExamClassName(b);
+        const cmp = ca.localeCompare(cb, 'id', { numeric: true }) || (a.date || '').localeCompare(b.date || '');
+        return sortMode === 'class_asc' ? cmp : -cmp;
+      }
+      return 0;
+    });
+  };
+
+  const sortSessionsList = (list: any[], sortMode: string) => {
+    if (sortMode === 'default') return list;
+    return [...list].sort((a, b) => {
+      const exA = exams.find((e: any) => e.id === a.examId);
+      const exB = exams.find((e: any) => e.id === b.examId);
+      if (sortMode === 'date_asc' || sortMode === 'date_desc') {
+        const da = exA?.date || '9999-12-31';
+        const db = exB?.date || '9999-12-31';
+        const cmp = da.localeCompare(db) || (exA?.start_time || '').localeCompare(exB?.start_time || '') || a.name.localeCompare(b.name);
+        return sortMode === 'date_asc' ? cmp : -cmp;
+      }
+      if (sortMode === 'time_asc' || sortMode === 'time_desc') {
+        const ta = exA?.start_time?.substring(0, 5) || '99:99';
+        const tb = exB?.start_time?.substring(0, 5) || '99:99';
+        const cmp = ta.localeCompare(tb) || (exA?.date || '').localeCompare(exB?.date || '') || a.name.localeCompare(b.name);
+        return sortMode === 'time_asc' ? cmp : -cmp;
+      }
+      if (sortMode === 'class_asc' || sortMode === 'class_desc') {
+        const ca = a.className || 'Umum';
+        const cb = b.className || 'Umum';
+        const cmp = ca.localeCompare(cb, 'id', { numeric: true }) || a.name.localeCompare(b.name);
+        return sortMode === 'class_asc' ? cmp : -cmp;
+      }
+      return 0;
+    });
+  };
 
   const [selectedBankClassId, setSelectedBankClassId] = useState(() => (classes.length > 0 ? classes[0].id : 'UMUM'));
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
@@ -1619,8 +1813,14 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
   const saveExam = async (e: any) => {
     e.preventDefault();
     if (examForm.start_time && examForm.end_time && examForm.end_time <= examForm.start_time) { setAdminAlert('Jam Selesai harus lebih akhir daripada Jam Mulai!'); return; }
+    const normalizedToken = examForm.token.trim().toUpperCase();
+    const duplicateExam = exams.find((ex: any) => ex.id !== examForm.id && ex.is_active && ex.token.toUpperCase() === normalizedToken);
+    if (duplicateExam) {
+      setAdminAlert(`Token "${normalizedToken}" sudah digunakan oleh jadwal ujian "${duplicateExam.title}". Gunakan token lain yang unik agar tidak bentrok antar kelas/mapel!`);
+      return;
+    }
     setSaving(true);
-    const payload = { subject_id: examForm.subjectId, title: examForm.title.trim(), token: examForm.token.trim().toUpperCase(), duration_minutes: examForm.duration, exam_date: examForm.date || null, start_time: examForm.start_time || null, end_time: examForm.end_time || null, is_active: true };
+    const payload = { subject_id: examForm.subjectId, title: examForm.title.trim(), token: normalizedToken, duration_minutes: examForm.duration, exam_date: examForm.date || null, start_time: examForm.start_time || null, end_time: examForm.end_time || null, is_active: true };
     if (!supabase) {
       if (examForm.id) {
         setExams(exams.map((ex: any) => ex.id === examForm.id ? { ...ex, ...payload, subjectId: payload.subject_id, date: examForm.date, start_time: examForm.start_time, end_time: examForm.end_time } : ex));
@@ -1628,6 +1828,18 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
         setExams([{ id: `ex-${Date.now()}`, subjectId: payload.subject_id, title: payload.title, duration_minutes: payload.duration_minutes, token: payload.token, is_active: true, date: examForm.date, start_time: examForm.start_time, end_time: examForm.end_time }, ...exams]);
       }
       setSaving(false); toggleModal('exam', false);
+      return;
+    }
+    const { data: existingTokenRow } = await supabase
+      .from('exams')
+      .select('id, title')
+      .eq('token', normalizedToken)
+      .eq('is_active', true)
+      .neq('id', examForm.id || '00000000-0000-0000-0000-000000000000')
+      .maybeSingle();
+    if (existingTokenRow) {
+      setSaving(false);
+      setAdminAlert(`Token "${normalizedToken}" sudah aktif pada jadwal ujian "${existingTokenRow.title}". Harap gunakan token yang berbeda!`);
       return;
     }
     if (examForm.id) {
@@ -1640,6 +1852,59 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
       else if (data) setExams([{ id: data.id, subjectId: data.subject_id, title: data.title, duration_minutes: data.duration_minutes, token: data.token, is_active: data.is_active, date: data.exam_date || '', start_time: data.start_time || '', end_time: data.end_time || '' }, ...exams]);
     }
     setSaving(false); toggleModal('exam', false);
+  };
+
+  const handleAddExamTime = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetExam = exams.find((ex: ExamItem) => ex.id === addTimeForm.examId);
+    if (!targetExam) return;
+    const extraMins = Number(addTimeForm.extraMinutes);
+    if (isNaN(extraMins) || extraMins < 1 || extraMins > 240) {
+      setAdminAlert('Tambahan waktu harus antara 1 sampai 240 menit.');
+      return;
+    }
+
+    const newDuration = Number(targetExam.duration_minutes || 0) + extraMins;
+    const currentEndShort = targetExam.end_time ? targetExam.end_time.substring(0, 5) : '';
+    const newEndTime = addTimeForm.extendEndTime && currentEndShort
+      ? addMinutesToTimeString(currentEndShort, extraMins)
+      : targetExam.end_time || null;
+
+    setSaving(true);
+    try {
+      if (supabase) {
+        const { error } = await supabase
+          .from('exams')
+          .update({
+            duration_minutes: newDuration,
+            ...(newEndTime !== null ? { end_time: newEndTime } : {})
+          })
+          .eq('id', targetExam.id);
+        if (error) throw error;
+      }
+
+      setExams((prev: ExamItem[]) =>
+        prev.map((ex) =>
+          ex.id === targetExam.id
+            ? {
+                ...ex,
+                duration_minutes: newDuration,
+                end_time: newEndTime || ex.end_time
+              }
+            : ex
+        )
+      );
+
+      const subName = subjects.find((s: SubjectItem) => s.id === targetExam.subjectId)?.name || 'Mata Pelajaran';
+      toggleModal('addTime', false);
+      setAdminAlert(
+        `Berhasil menambahkan +${extraMins} menit untuk "${targetExam.title}" (${subName}). Durasi baru: ${newDuration} menit${newEndTime ? ` (batas akhir jadwal hingga ${newEndTime.substring(0, 5)} WIB)` : ''}. Sisa waktu siswa yang sedang mengerjakan otomatis bertambah.`
+      );
+    } catch (err: any) {
+      setAdminAlert(`Gagal menambah waktu ujian: ${err.message}`);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const saveQuestion = async (e: any) => {
@@ -2095,72 +2360,105 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
 
       <main className="flex-1 overflow-y-auto p-6 md:p-10 relative">
         {/* TAB 1: JADWAL & UJIAN */}
-        {activeTab === 'exams' && (
-          <div className="max-w-5xl mx-auto animate-in fade-in duration-300">
-            <div className="flex flex-wrap justify-between items-end gap-4 mb-8">
-              <div>
-                <h2 className="text-3xl font-extrabold text-slate-800">Jadwal & Paket Ujian</h2>
-                <p className="text-slate-500 mt-1 font-medium">Atur tanggal, jam mulai, jam selesai, dan token agar siswa hanya dapat mengerjakan sesuai jadwal</p>
-              </div>
-              <button
-                onClick={() => {
-                  if (!visibleSubjects.length) { setAdminAlert('Tambahkan Mapel terlebih dahulu di menu Bank Soal.'); return; }
-                  const today = new Date();
-                  const defaultDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-                  setExamForm({ id: '', title: '', subjectId: visibleSubjects[0]?.id || '', token: '', duration: 90, date: defaultDate, start_time: '07:15', end_time: '08:15' });
-                  toggleModal('exam', true);
-                }}
-                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-md transition flex items-center"
-              >
-                <PlusCircle size={18} className="mr-2" /> Buat Jadwal Ujian
-              </button>
-            </div>
-
-            <div className="grid gap-4">
-              {visibleExams.map((ex: any) => {
-                const sub = subjects.find((s: any) => s.id === ex.subjectId);
-                const subClass = classes.find((c: any) => c.id === sub?.class_id);
-                const now = new Date();
-                const curDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-                const curTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-                const startStr = ex.start_time?.substring(0, 5) || '';
-                const endStr = ex.end_time?.substring(0, 5) || '';
-
-                let status = { label: 'Jadwal Fleksibel', style: 'bg-slate-100 text-slate-600' };
-                if (ex.date) {
-                  if (curDate < ex.date || (curDate === ex.date && startStr && curTime < startStr)) status = { label: 'Belum Mulai / Terjadwal', style: 'bg-amber-100 text-amber-800' };
-                  else if (curDate > ex.date || (curDate === ex.date && endStr && curTime > endStr)) status = { label: 'Waktu Ujian Berakhir', style: 'bg-red-100 text-red-700' };
-                  else status = { label: 'Sedang Berlangsung', style: 'bg-emerald-100 text-emerald-800' };
-                }
-                const fmtDate = ex.date ? new Date(ex.date + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Tanggal belum diatur';
-
-                return (
-                  <div key={ex.id} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 hover:shadow-md transition">
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-bold bg-indigo-100 text-indigo-800 px-3 py-1 rounded-lg uppercase">{sub?.name || 'Mapel'}</span>
-                        {subClass && <span className="text-xs font-bold bg-slate-100 text-slate-700 px-3 py-1 rounded-lg">{subClass.name}</span>}
-                        <span className={`text-xs font-extrabold px-3 py-1 rounded-full ${status.style}`}>{status.label}</span>
-                      </div>
-                      <h3 className="font-extrabold text-xl text-slate-800">{ex.title}</h3>
-                      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-600 font-medium pt-1">
-                        <span className="inline-flex items-center"><Calendar size={16} className="mr-1.5 text-indigo-500" /><strong className="text-slate-800">{fmtDate}</strong></span>
-                        <span className="inline-flex items-center"><Clock size={16} className="mr-1.5 text-indigo-500" />Jam: <strong className="text-slate-800 ml-1">{startStr || '--:--'} - {endStr || '--:--'} WIB</strong></span>
-                        <span>Token: <strong className="font-mono text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded border border-indigo-100">{ex.token}</strong></span>
-                        <span>Durasi: <strong className="text-slate-800">{ex.duration_minutes} Menit</strong></span>
-                      </div>
-                    </div>
-                    <div className="flex gap-2 self-end md:self-center">
-                      <button onClick={() => { setExamForm({ id: ex.id, title: ex.title, subjectId: ex.subjectId, token: ex.token, duration: ex.duration_minutes, date: ex.date || '', start_time: ex.start_time || '', end_time: ex.end_time || '' }); toggleModal('exam', true); }} className="p-2.5 text-amber-500 bg-amber-50 hover:bg-amber-100 rounded-xl transition"><Edit size={18} /></button>
-                      <button onClick={() => deleteFromSupabase('exams', setExams, exams, 'id', ex.id)} className="p-2.5 text-red-500 bg-red-50 hover:bg-red-100 rounded-xl transition"><Trash2 size={18} /></button>
-                    </div>
+        {activeTab === 'exams' && (() => {
+          const sortedVisibleExams = sortExamsList(visibleExams, examSortBy);
+          return (
+            <div className="max-w-5xl mx-auto animate-in fade-in duration-300">
+              <div className="flex flex-wrap justify-between items-end gap-4 mb-8">
+                <div>
+                  <h2 className="text-3xl font-extrabold text-slate-800">Jadwal & Paket Ujian</h2>
+                  <p className="text-slate-500 mt-1 font-medium">Atur tanggal, jam mulai, jam selesai, dan token agar siswa hanya dapat mengerjakan sesuai jadwal</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3.5 py-2 shadow-2xs">
+                    <ArrowUpDown size={16} className="text-indigo-600 shrink-0" />
+                    <select
+                      aria-label="Urutkan Jadwal Ujian"
+                      className="text-sm font-bold text-slate-700 bg-transparent outline-none cursor-pointer"
+                      value={examSortBy}
+                      onChange={(e) => setExamSortBy(e.target.value as any)}
+                    >
+                      <option value="default">Urutkan: Terbaru Dibuat</option>
+                      <option value="date_asc">Hari & Tanggal (Terawal → Terakhir)</option>
+                      <option value="date_desc">Hari & Tanggal (Terakhir → Terawal)</option>
+                      <option value="time_asc">Waktu Ujian (Pagi → Sore)</option>
+                      <option value="time_desc">Waktu Ujian (Sore → Pagi)</option>
+                      <option value="class_asc">Kelas (A → Z)</option>
+                      <option value="class_desc">Kelas (Z → A)</option>
+                    </select>
                   </div>
-                );
-              })}
-              {!visibleExams.length && <div className="p-12 text-center bg-white border border-dashed border-slate-300 rounded-3xl text-slate-500 font-medium">Belum ada paket ujian dibuat.</div>}
+                  <button
+                    onClick={() => {
+                      if (!visibleSubjects.length) { setAdminAlert('Tambahkan Mapel terlebih dahulu di menu Bank Soal.'); return; }
+                      const today = new Date();
+                      const defaultDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+                      setExamForm({ id: '', title: '', subjectId: visibleSubjects[0]?.id || '', token: '', duration: 90, date: defaultDate, start_time: '07:15', end_time: '08:15' });
+                      toggleModal('exam', true);
+                    }}
+                    className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-md transition flex items-center"
+                  >
+                    <PlusCircle size={18} className="mr-2" /> Buat Jadwal Ujian
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid gap-4">
+                {sortedVisibleExams.map((ex: any) => {
+                  const sub = subjects.find((s: any) => s.id === ex.subjectId);
+                  const subClass = classes.find((c: any) => c.id === sub?.class_id);
+                  const now = new Date();
+                  const curDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                  const curTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                  const startStr = ex.start_time?.substring(0, 5) || '';
+                  const endStr = ex.end_time?.substring(0, 5) || '';
+
+                  let status = { label: 'Jadwal Fleksibel', style: 'bg-slate-100 text-slate-600' };
+                  if (ex.date) {
+                    if (curDate < ex.date || (curDate === ex.date && startStr && curTime < startStr)) status = { label: 'Belum Mulai / Terjadwal', style: 'bg-amber-100 text-amber-800' };
+                    else if (curDate > ex.date || (curDate === ex.date && endStr && curTime > endStr)) status = { label: 'Waktu Ujian Berakhir', style: 'bg-red-100 text-red-700' };
+                    else status = { label: 'Sedang Berlangsung', style: 'bg-emerald-100 text-emerald-800' };
+                  }
+                  const fmtDate = ex.date ? new Date(ex.date + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Tanggal belum diatur';
+
+                  return (
+                    <div key={ex.id} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 hover:shadow-md transition">
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-bold bg-indigo-100 text-indigo-800 px-3 py-1 rounded-lg uppercase">{sub?.name || 'Mapel'}</span>
+                          {subClass && <span className="text-xs font-bold bg-slate-100 text-slate-700 px-3 py-1 rounded-lg">{subClass.name}</span>}
+                          <span className={`text-xs font-extrabold px-3 py-1 rounded-full ${status.style}`}>{status.label}</span>
+                        </div>
+                        <h3 className="font-extrabold text-xl text-slate-800">{ex.title}</h3>
+                        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-600 font-medium pt-1">
+                          <span className="inline-flex items-center"><Calendar size={16} className="mr-1.5 text-indigo-500" /><strong className="text-slate-800">{fmtDate}</strong></span>
+                          <span className="inline-flex items-center"><Clock size={16} className="mr-1.5 text-indigo-500" />Jam: <strong className="text-slate-800 ml-1">{startStr || '--:--'} - {endStr || '--:--'} WIB</strong></span>
+                          <span>Token: <strong className="font-mono text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded border border-indigo-100">{ex.token}</strong></span>
+                          <span>Durasi: <strong className="text-slate-800">{ex.duration_minutes} Menit</strong></span>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-2 self-end md:self-center">
+                        <button
+                          type="button"
+                          title="Tambah Waktu Ujian per Mapel (Kendala Teknis / Darurat)"
+                          onClick={() => {
+                            setAddTimeForm({ examId: ex.id, extraMinutes: 15, extendEndTime: Boolean(ex.end_time), reason: '' });
+                            toggleModal('addTime', true);
+                          }}
+                          className="px-3.5 py-2.5 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl font-bold text-xs flex items-center gap-1.5 transition"
+                        >
+                          <Clock size={16} /> + Tambah Waktu
+                        </button>
+                        <button onClick={() => { setExamForm({ id: ex.id, title: ex.title, subjectId: ex.subjectId, token: ex.token, duration: ex.duration_minutes, date: ex.date || '', start_time: ex.start_time || '', end_time: ex.end_time || '' }); toggleModal('exam', true); }} className="p-2.5 text-amber-500 bg-amber-50 hover:bg-amber-100 rounded-xl transition"><Edit size={18} /></button>
+                        <button onClick={() => deleteFromSupabase('exams', setExams, exams, 'id', ex.id)} className="p-2.5 text-red-500 bg-red-50 hover:bg-red-100 rounded-xl transition"><Trash2 size={18} /></button>
+                      </div>
+                    </div>
+                  );
+                })}
+                {!sortedVisibleExams.length && <div className="p-12 text-center bg-white border border-dashed border-slate-300 rounded-3xl text-slate-500 font-medium">Belum ada paket ujian dibuat.</div>}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* TAB 2: BANK SOAL */}
         {activeTab === 'questions' && (
@@ -2313,7 +2611,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                               )}
                               {matchingEntries.length > 0 && (
                                 <span className="text-xs text-emerald-600 font-bold mt-1 inline-block">
-                                  Pasangan: {matchingEntries.map(([l, r]) => `${stripHtmlForPlainText(extractOptionParts(l).text) || '[Gambar]'} → ${stripHtmlForPlainText(extractOptionParts(r).text) || '[Gambar]'}`).join(' | ')}
+                                  Pasangan: {matchingEntries.map(([l, r]) => `${stripHtmlForPlainText(extractOptionParts(l).text) || '[Gambar]'}  ${stripHtmlForPlainText(extractOptionParts(r).text) || '[Gambar]'}`).join(' | ')}
                                 </span>
                               )}
                             </td>
@@ -2509,45 +2807,77 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
         )}
 
         {/* TAB 6: LIVE MONITORING */}
-        {activeTab === 'monitoring' && (
-          <div className="max-w-6xl mx-auto animate-in fade-in duration-300">
-            <div className="flex justify-between items-end mb-6">
-              <div>
-                <div className="flex items-center gap-3">
-                  <h2 className="text-3xl font-extrabold text-slate-800">Live Monitoring</h2>
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800"><span className="w-2 h-2 mr-1.5 bg-emerald-500 rounded-full animate-pulse" /> Realtime</span>
+        {activeTab === 'monitoring' && (() => {
+          const visibleSessions = examSessions.filter((s: any) => visibleExamIds.includes(s.examId));
+          const sortedMonitoringSessions = sortSessionsList(visibleSessions, monitoringSortBy);
+          return (
+            <div className="max-w-6xl mx-auto animate-in fade-in duration-300">
+              <div className="flex flex-wrap justify-between items-end gap-4 mb-6">
+                <div>
+                  <div className="flex items-center gap-3">
+                    <h2 className="text-3xl font-extrabold text-slate-800">Live Monitoring</h2>
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800"><span className="w-2 h-2 mr-1.5 bg-emerald-500 rounded-full animate-pulse" /> Realtime</span>
+                  </div>
+                  <p className="text-slate-500 mt-1 font-medium">Pantau status ujian siswa secara langsung dan reset sesi (Reset Login).</p>
                 </div>
-                <p className="text-slate-500 mt-1 font-medium">Pantau status ujian siswa secara langsung dan reset sesi (Reset Login).</p>
+                <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3.5 py-2 shadow-2xs">
+                  <ArrowUpDown size={16} className="text-indigo-600 shrink-0" />
+                  <select
+                    aria-label="Urutkan Live Monitoring"
+                    className="text-sm font-bold text-slate-700 bg-transparent outline-none cursor-pointer"
+                    value={monitoringSortBy}
+                    onChange={(e) => setMonitoringSortBy(e.target.value as any)}
+                  >
+                    <option value="default">Urutkan: Aktivitas Terbaru</option>
+                    <option value="date_asc">Hari & Tanggal (Terawal → Terakhir)</option>
+                    <option value="date_desc">Hari & Tanggal (Terakhir → Terawal)</option>
+                    <option value="time_asc">Waktu Ujian (Pagi → Sore)</option>
+                    <option value="time_desc">Waktu Ujian (Sore → Pagi)</option>
+                    <option value="class_asc">Kelas (A → Z)</option>
+                    <option value="class_desc">Kelas (Z → A)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
+                <table className="w-full text-left text-sm text-slate-600">
+                  <thead className="bg-slate-50 border-b border-slate-200">
+                    <tr><th className="px-6 py-4 font-bold">Peserta</th><th className="px-6 py-4 font-bold">Ujian</th><th className="px-6 py-4 font-bold text-center">Status</th><th className="px-6 py-4 font-bold text-center">Nilai</th><th className="px-6 py-4 font-bold text-center">Aksi</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {!sortedMonitoringSessions.length ? (
+                      <tr><td colSpan={5} className="px-6 py-8 text-center text-slate-500 font-medium">Belum ada aktivitas ujian saat ini.</td></tr>
+                    ) : sortedMonitoringSessions.map((sess: any) => {
+                      const ex = exams.find((e: any) => e.id === sess.examId);
+                      const fmtDate = ex?.date ? new Date(ex.date + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '';
+                      const startStr = ex?.start_time?.substring(0, 5) || '';
+                      const endStr = ex?.end_time?.substring(0, 5) || '';
+                      return (
+                        <tr key={sess.id} className="hover:bg-slate-50 transition">
+                          <td className="px-6 py-4"><div className="font-bold text-slate-800">{sess.name}</div><div className="text-xs text-slate-500">{sess.nis} • Kelas: {sess.className}</div></td>
+                          <td className="px-6 py-4">
+                            <div className="font-bold text-slate-700">{ex?.title || 'Paket Ujian'}</div>
+                            {(fmtDate || startStr) && (
+                              <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-2">
+                                {fmtDate && <span>{fmtDate}</span>}
+                                {startStr && <span>• {startStr}{endStr ? ` - ${endStr}` : ''} WIB</span>}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-6 py-4 text-center"><span className={`px-3 py-1 rounded-lg font-bold text-xs uppercase ${sess.status === 'completed' ? 'bg-emerald-100 text-emerald-700' : sess.status === 'locked' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>{sess.status}</span></td>
+                          <td className="px-6 py-4 text-center font-extrabold text-slate-800 text-lg">{sess.score ?? '-'}</td>
+                          <td className="px-6 py-4 text-center">
+                            <button onClick={() => setAdminConfirm({ message: `Reset sesi ujian untuk ${sess.name}? Ini akan menghapus status kunci.`, action: async () => { if (!supabase) { setExamSessions(examSessions.filter((s: any) => s.id !== sess.id)); return; } const { error } = await supabase.from('exam_sessions').delete().eq('id', sess.id); if (error) setAdminAlert(error.message); else setExamSessions(examSessions.filter((s: any) => s.id !== sess.id)); } })} className="p-2 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg font-bold text-xs flex items-center mx-auto transition"><RefreshCw size={14} className="mr-1" /> Reset Login</button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             </div>
-
-            <div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
-              <table className="w-full text-left text-sm text-slate-600">
-                <thead className="bg-slate-50 border-b border-slate-200">
-                  <tr><th className="px-6 py-4 font-bold">Peserta</th><th className="px-6 py-4 font-bold">Ujian</th><th className="px-6 py-4 font-bold text-center">Status</th><th className="px-6 py-4 font-bold text-center">Nilai</th><th className="px-6 py-4 font-bold text-center">Aksi</th></tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {!examSessions.filter((s: any) => visibleExamIds.includes(s.examId)).length ? (
-                    <tr><td colSpan={5} className="px-6 py-8 text-center text-slate-500 font-medium">Belum ada aktivitas ujian saat ini.</td></tr>
-                  ) : examSessions.filter((s: any) => visibleExamIds.includes(s.examId)).map((sess: any) => {
-                    const ex = exams.find((e: any) => e.id === sess.examId);
-                    return (
-                      <tr key={sess.id} className="hover:bg-slate-50 transition">
-                        <td className="px-6 py-4"><div className="font-bold text-slate-800">{sess.name}</div><div className="text-xs text-slate-500">{sess.nis} • Kelas: {sess.className}</div></td>
-                        <td className="px-6 py-4 font-bold text-slate-700">{ex?.title || 'Paket Ujian'}</td>
-                        <td className="px-6 py-4 text-center"><span className={`px-3 py-1 rounded-lg font-bold text-xs uppercase ${sess.status === 'completed' ? 'bg-emerald-100 text-emerald-700' : sess.status === 'locked' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>{sess.status}</span></td>
-                        <td className="px-6 py-4 text-center font-extrabold text-slate-800 text-lg">{sess.score ?? '-'}</td>
-                        <td className="px-6 py-4 text-center">
-                          <button onClick={() => setAdminConfirm({ message: `Reset sesi ujian untuk ${sess.name}? Ini akan menghapus status kunci.`, action: async () => { if (!supabase) { setExamSessions(examSessions.filter((s: any) => s.id !== sess.id)); return; } const { error } = await supabase.from('exam_sessions').delete().eq('id', sess.id); if (error) setAdminAlert(error.message); else setExamSessions(examSessions.filter((s: any) => s.id !== sess.id)); } })} className="p-2 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg font-bold text-xs flex items-center mx-auto transition"><RefreshCw size={14} className="mr-1" /> Reset Login</button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* TAB 7: KOREKSI NILAI */}
         {activeTab === 'koreksi' && (() => {
@@ -2918,97 +3248,127 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
               </select>
             </div>
             <div><label className="block text-xs font-bold text-slate-700 mb-1">Kode Mapel</label><input required className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none" value={subjectForm.code} onChange={e => setSubjectForm({ ...subjectForm, code: e.target.value.toUpperCase() })} placeholder="Contoh: MTK" /></div>
-            <div><label className="block text-xs font-bold text-slate-700 mb-1">Nama Mapel</label><input required className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none" value={subjectForm.name} onChange={e => setSubjectForm({ ...subjectForm, name: e.target.value })} placeholder="Contoh: Matematika" /></div>
+            <div><label className="block text-xs font-bold text-slate-700 mb-1">Nama Mata Pelajaran</label><input required className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none" value={subjectForm.name} onChange={e => setSubjectForm({ ...subjectForm, name: e.target.value })} placeholder="Contoh: Matematika Wajib" /></div>
             <button type="submit" disabled={saving} className="w-full py-3 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 disabled:opacity-60">{saving ? 'Menyimpan...' : 'Simpan Mapel'}</button>
           </form>
         </Modal>
 
         <Modal title={`${examForm.id ? 'Edit' : 'Buat'} Jadwal & Paket Ujian`} isOpen={modals.exam} onClose={() => toggleModal('exam', false)}>
           <form onSubmit={saveExam} className="space-y-4">
-            <div><label className="block text-xs font-bold text-slate-700 mb-1">Pilih Mapel</label>
+            <div><label className="block text-xs font-bold text-slate-700 mb-1">Judul Ujian</label><input required className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none" value={examForm.title} onChange={e => setExamForm({ ...examForm, title: e.target.value })} placeholder="Contoh: Sumatif Akhir Semester" /></div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Pilih Mata Pelajaran</label>
               <select required className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none" value={examForm.subjectId} onChange={e => setExamForm({ ...examForm, subjectId: e.target.value })}>
-                <option value="" disabled>-- Pilih Mapel --</option>
-                {visibleSubjects.map((s: any) => <option key={s.id} value={s.id}>{s.name} {s.class_id ? `(${classes.find((c: any) => c.id === s.class_id)?.name || ''})` : ''}</option>)}
+                <option value="" disabled>-- Pilih Mata Pelajaran --</option>
+                {visibleSubjects.map((s: any) => { const sCls = classes.find((c: any) => c.id === s.class_id); return <option key={s.id} value={s.id}>{s.name} ({s.code}{sCls ? ` - ${sCls.name}` : ''})</option>; })}
               </select>
             </div>
-            <div><label className="block text-xs font-bold text-slate-700 mb-1">Judul Ujian</label><input required className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none" value={examForm.title} onChange={e => setExamForm({ ...examForm, title: e.target.value })} placeholder="Contoh: Sumatif Akhir Semester" /></div>
-            <div className="p-4 bg-indigo-50/60 border border-indigo-100 rounded-2xl space-y-3">
-              <p className="text-xs font-extrabold text-indigo-900 uppercase tracking-wide flex items-center"><Calendar size={14} className="mr-1.5" /> Batasan Tanggal & Waktu Akses Siswa</p>
-              <div><label className="block text-xs font-bold text-slate-700 mb-1">Tanggal Jadwal Ujian</label><input required type="date" className="w-full p-2.5 bg-white border border-slate-200 rounded-xl outline-none focus:border-indigo-500 font-medium" value={examForm.date} onChange={e => setExamForm({ ...examForm, date: e.target.value })} /></div>
-              <div className="flex gap-4">
-                <div className="flex-1"><label className="block text-xs font-bold text-slate-700 mb-1">Jam Mulai</label><input required type="time" className="w-full p-2.5 bg-white border border-slate-200 rounded-xl outline-none focus:border-indigo-500 font-medium" value={examForm.start_time} onChange={e => setExamForm({ ...examForm, start_time: e.target.value })} /></div>
-                <div className="flex-1"><label className="block text-xs font-bold text-slate-700 mb-1">Jam Selesai</label><input required type="time" className="w-full p-2.5 bg-white border border-slate-200 rounded-xl outline-none focus:border-indigo-500 font-medium" value={examForm.end_time} onChange={e => setExamForm({ ...examForm, end_time: e.target.value })} /></div>
-              </div>
-              <p className="text-[11px] text-slate-500 leading-relaxed">Siswa hanya dapat login dan mengerjakan soal pada tanggal serta rentang jam mulai hingga jam selesai di atas.</p>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Tanggal Pelaksanaan Ujian</label>
+              <input required type="date" className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none font-medium text-slate-700" value={examForm.date} onChange={e => setExamForm({ ...examForm, date: e.target.value })} />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div><label className="block text-xs font-bold text-slate-700 mb-1">Jam Mulai (WIB)</label><input required type="time" className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none font-bold text-slate-700" value={examForm.start_time} onChange={e => setExamForm({ ...examForm, start_time: e.target.value })} /></div>
+              <div><label className="block text-xs font-bold text-slate-700 mb-1">Jam Selesai (WIB)</label><input required type="time" className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none font-bold text-slate-700" value={examForm.end_time} onChange={e => setExamForm({ ...examForm, end_time: e.target.value })} /></div>
             </div>
             <div className="flex gap-4">
-              <div className="flex-1"><label className="block text-xs font-bold text-slate-700 mb-1">Token (6 Karakter)</label><input required maxLength={6} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl font-mono uppercase outline-none" value={examForm.token} onChange={e => setExamForm({ ...examForm, token: e.target.value.toUpperCase() })} placeholder="TOKEN" /></div>
-              <div className="flex-1"><label className="block text-xs font-bold text-slate-700 mb-1">Durasi (Menit)</label><input required type="number" min={1} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none" value={examForm.duration} onChange={e => setExamForm({ ...examForm, duration: Number(e.target.value) })} /></div>
+              <div className="flex-1"><label className="block text-xs font-bold text-slate-700 mb-1">Token Ujian (6 Huruf)</label><input required maxLength={6} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl font-mono uppercase tracking-widest outline-none font-bold" value={examForm.token} onChange={e => setExamForm({ ...examForm, token: e.target.value.toUpperCase() })} placeholder="UJIAN1" /></div>
+              <div className="flex-1"><label className="block text-xs font-bold text-slate-700 mb-1">Durasi Pengerjaan (Menit)</label><input required type="number" min={5} max={300} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none" value={examForm.duration} onChange={e => setExamForm({ ...examForm, duration: Number(e.target.value) })} /></div>
             </div>
-            <button type="submit" disabled={saving} className="w-full py-3 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 mt-2 disabled:opacity-60">{saving ? 'Menyimpan...' : 'Simpan Jadwal Ujian'}</button>
+            <button type="submit" disabled={saving} className="w-full py-3 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 disabled:opacity-60">{saving ? 'Menyimpan...' : 'Simpan Jadwal Ujian'}</button>
           </form>
         </Modal>
 
-        {/* MODAL ATUR BOBOT SOAL PER TIPE (PERSENTASE TOTAL) */}
-        <Modal title={`Atur Bobot Soal per Tipe${activeSubject ? ` - ${activeSubject.name}` : ''}`} isOpen={modals.weight} onClose={() => toggleModal('weight', false)}>
+        {/* MODAL TAMBAH WAKTU UJIAN PER MAPEL */}
+        <Modal
+          title="Tambah Waktu Ujian per Mapel"
+          isOpen={modals.addTime}
+          onClose={() => toggleModal('addTime', false)}
+          maxWidth="max-w-md"
+        >
           {(() => {
-            const totalPctInput = QUESTION_TYPES_LIST.reduce((acc, item) => {
-              const countOfType = filteredQuestions.filter((q: QuestionItem) => q.question_type === item.type).length;
-              const val = Number(typeWeightsForm[item.type] || 0);
-              return countOfType > 0 && !isNaN(val) ? acc + val : acc;
-            }, 0);
-            const roundedTotal = Math.round(totalPctInput * 100) / 100;
-            const isValidTotal = Math.abs(roundedTotal - 100) <= 0.01;
+            const targetEx = exams.find((e: ExamItem) => e.id === addTimeForm.examId);
+            const targetSub = subjects.find((s: SubjectItem) => s.id === targetEx?.subjectId);
+            const targetClass = classes.find((c: ClassItem) => c.id === targetSub?.class_id);
+            const activeCount = examSessions.filter((s: ExamSessionItem) => s.examId === addTimeForm.examId && s.status === 'in_progress').length;
+            const currentEndShort = targetEx?.end_time ? targetEx.end_time.substring(0, 5) : '';
+            const previewNewDuration = Number(targetEx?.duration_minutes || 0) + Number(addTimeForm.extraMinutes || 0);
+            const previewNewEndTime = addTimeForm.extendEndTime && currentEndShort
+              ? addMinutesToTimeString(currentEndShort, Number(addTimeForm.extraMinutes || 0))
+              : currentEndShort;
 
             return (
-              <form onSubmit={saveTypeWeights} className="space-y-4">
-                <p className="text-xs text-slate-600 leading-relaxed bg-amber-50 border border-amber-200/80 rounded-2xl p-3.5 font-medium">
-                  Masukkan <strong>persentase total (%)</strong> untuk masing-masing tipe soal yang tersedia (total keseluruhan harus <strong>100%</strong>). Sistem akan otomatis membagi persentase tersebut secara merata ke setiap butir soal di tipe terkait.
-                </p>
-                <div className="space-y-3">
-                  {QUESTION_TYPES_LIST.map((item) => {
-                    const countOfType = filteredQuestions.filter((q: QuestionItem) => q.question_type === item.type).length;
-                    const pctVal = Number(typeWeightsForm[item.type] || 0);
-                    const perItemPreview = countOfType > 0 && !isNaN(pctVal) ? Number((pctVal / countOfType).toFixed(3)) : 0;
-
-                    return (
-                      <div key={item.type} className={`flex items-center justify-between gap-4 p-3.5 border rounded-2xl ${countOfType > 0 ? 'bg-slate-50 border-slate-200' : 'bg-slate-50/40 border-slate-100 opacity-60'}`}>
-                        <div>
-                          <p className="font-extrabold text-sm text-slate-800">{item.label}</p>
-                          <p className="text-xs text-slate-500 font-medium">
-                            {countOfType > 0
-                              ? `${countOfType} butir soal • ${perItemPreview} poin / butir`
-                              : '0 butir soal (tidak dihitung)'}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            step="any"
-                            disabled={countOfType === 0}
-                            required={countOfType > 0}
-                            className="w-24 px-3 py-2 bg-white border border-slate-300 rounded-xl font-extrabold text-center text-slate-800 focus:border-indigo-500 outline-none disabled:bg-slate-100"
-                            value={countOfType > 0 ? typeWeightsForm[item.type] : '0'}
-                            onChange={(e) => setTypeWeightsForm((prev) => ({ ...prev, [item.type]: e.target.value }))}
-                          />
-                          <span className="text-sm font-extrabold text-slate-600">%</span>
-                        </div>
-                      </div>
-                    );
-                  })}
+              <form onSubmit={handleAddExamTime} className="space-y-4">
+                <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-extrabold uppercase bg-indigo-100 text-indigo-800 px-2.5 py-0.5 rounded-md">{targetSub?.name || 'Mapel'}</span>
+                    {targetClass && <span className="text-xs font-bold bg-white text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded-md">{targetClass.name}</span>}
+                    <span className="text-xs font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-md">{activeCount} Siswa Aktif</span>
+                  </div>
+                  <h4 className="font-extrabold text-slate-800 text-base">{targetEx?.title}</h4>
+                  <p className="text-xs text-slate-600 font-medium">
+                    Durasi saat ini: <strong>{targetEx?.duration_minutes || 0} Menit</strong>
+                    {currentEndShort ? ` • Batas Jadwal: ${currentEndShort} WIB` : ''}
+                  </p>
                 </div>
 
-                <div className={`p-3 rounded-xl border flex items-center justify-between text-xs font-extrabold ${isValidTotal ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-700'}`}>
-                  <span>Total Persentase Tipe Soal Aktif:</span>
-                  <span>{roundedTotal}% / 100%</span>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">Pilih Cepat Tambahan Waktu (Menit)</label>
+                  <div className="grid grid-cols-5 gap-2 mb-2.5">
+                    {[5, 10, 15, 20, 30].map((mins) => (
+                      <button
+                        key={mins}
+                        type="button"
+                        onClick={() => setAddTimeForm((prev) => ({ ...prev, extraMinutes: mins }))}
+                        className={`py-2 rounded-xl font-extrabold text-xs border transition ${
+                          Number(addTimeForm.extraMinutes) === mins
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                            : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-400'
+                        }`}
+                      >
+                        +{mins}m
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      required
+                      min={1}
+                      max={240}
+                      className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none font-extrabold text-slate-800 focus:border-emerald-500"
+                      value={addTimeForm.extraMinutes}
+                      onChange={(e) => setAddTimeForm((prev) => ({ ...prev, extraMinutes: Number(e.target.value) }))}
+                    />
+                    <span className="text-sm font-bold text-slate-500 shrink-0">Menit</span>
+                  </div>
                 </div>
 
-                <div className="flex justify-end gap-3 pt-2">
-                  <button type="button" onClick={() => toggleModal('weight', false)} className="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold hover:bg-slate-200 transition">Batal</button>
-                  <button type="submit" disabled={saving || !isValidTotal} className="px-6 py-2.5 rounded-xl bg-indigo-600 text-white font-bold hover:bg-indigo-700 shadow-md transition disabled:opacity-50">
-                    {saving ? 'Menyimpan...' : 'Simpan Bobot Soal'}
+                {currentEndShort && (
+                  <label className="flex items-start gap-2.5 p-3 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer">
+                    <input
+                      type="checkbox"
+                      className="w-4 h-4 mt-0.5 text-emerald-600 rounded border-slate-300"
+                      checked={addTimeForm.extendEndTime}
+                      onChange={(e) => setAddTimeForm((prev) => ({ ...prev, extendEndTime: e.target.checked }))}
+                    />
+                    <span className="text-xs font-semibold text-slate-700 leading-relaxed">
+                      Perpanjang juga <strong>Jam Selesai Jadwal</strong> ({currentEndShort} → <strong className="text-emerald-700">{previewNewEndTime} WIB</strong>) agar waktu siswa tidak terpotong batas akhir jadwal.
+                    </span>
+                  </label>
+                )}
+
+                <div className="p-3 bg-indigo-50/60 border border-indigo-100 rounded-xl text-xs text-indigo-900 font-semibold space-y-1">
+                  <div>Total Durasi Baru: <strong>{previewNewDuration} Menit</strong></div>
+                  <div className="text-[11px] text-indigo-700 font-medium">
+                    Sisa waktu seluruh siswa yang sedang mengerjakan mata pelajaran ini akan otomatis bertambah secara real-time.
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-3 pt-1">
+                  <button type="button" onClick={() => toggleModal('addTime', false)} className="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold hover:bg-slate-200 transition">Batal</button>
+                  <button type="submit" disabled={saving} className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-700 shadow-md transition disabled:opacity-60">
+                    {saving ? 'Memproses...' : `Tambahkan +${addTimeForm.extraMinutes || 0} Menit`}
                   </button>
                 </div>
               </form>
@@ -3016,15 +3376,94 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
           })()}
         </Modal>
 
-        <Modal title={`${questionForm.id ? 'Edit' : 'Tambah'} Soal`} isOpen={modals.question} onClose={() => toggleModal('question', false)} maxWidth="max-w-2xl">
+        {/* MODAL ATUR BOBOT TOTAL PER TIPE SOAL */}
+        <Modal
+          title={`Atur Persentase Bobot per Tipe Soal (${activeSubject?.name || 'Mapel'})`}
+          isOpen={modals.weight}
+          onClose={() => toggleModal('weight', false)}
+          maxWidth="max-w-2xl"
+        >
+          {(() => {
+            const subjectQs = questions.filter((q: QuestionItem) => q.subjectId === selectedSubjectId);
+            const activePctSum = QUESTION_TYPES_LIST.reduce((acc, item) => {
+              const count = subjectQs.filter((q: QuestionItem) => q.question_type === item.type).length;
+              return count > 0 ? acc + (Number(typeWeightsForm[item.type]) || 0) : acc;
+            }, 0);
+            const roundedTotalPct = Math.round(activePctSum * 100) / 100;
+            const isTotalValid = subjectQs.length > 0 && Math.abs(roundedTotalPct - 100) <= 0.01;
+
+            return (
+              <form onSubmit={saveTypeWeights} className="space-y-4">
+                <p className="text-xs text-slate-600 leading-relaxed bg-indigo-50/70 border border-indigo-100 p-3.5 rounded-2xl">
+                  Tentukan <strong>persentase total bobot</strong> untuk setiap jenis soal yang tersedia pada mata pelajaran ini. Sistem akan membagi persentase tersebut secara merata ke setiap butir soal di tipe tersebut sehingga <strong>total seluruh tipe soal tepat 100%</strong>.
+                </p>
+
+                <div className="space-y-2.5">
+                  {QUESTION_TYPES_LIST.map((item) => {
+                    const count = subjectQs.filter((q: QuestionItem) => q.question_type === item.type).length;
+                    const pctVal = Number(typeWeightsForm[item.type]) || 0;
+                    const perQuestionPct = count > 0 ? Math.round((pctVal / count) * 100) / 100 : 0;
+
+                    return (
+                      <div key={item.type} className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl border ${count > 0 ? 'bg-slate-50 border-slate-200' : 'bg-slate-50/40 border-slate-100 opacity-60'}`}>
+                        <div>
+                          <div className="font-extrabold text-sm text-slate-800">{item.label}</div>
+                          <div className="text-xs text-slate-500 font-medium">
+                            {count > 0 ? (
+                              <>Jumlah soal: <strong>{count}</strong> • Bobot per butir: <strong className="text-indigo-600">{perQuestionPct}%</strong></>
+                            ) : (
+                              'Tidak ada soal tipe ini (tidak dihitung ke total 100%)'
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <label className="text-xs font-bold text-slate-500">Total Bobot:</label>
+                          <div className="relative flex items-center">
+                            <input
+                              type="number"
+                              step="any"
+                              min={0}
+                              max={100}
+                              disabled={count === 0}
+                              required={count > 0}
+                              className="w-28 pr-7 pl-3 py-2 bg-white border border-slate-200 rounded-xl font-extrabold text-center text-slate-800 focus:border-indigo-500 outline-none disabled:bg-slate-100 disabled:text-slate-400"
+                              value={count > 0 ? typeWeightsForm[item.type] : '0'}
+                              onChange={(e) => setTypeWeightsForm((prev) => ({ ...prev, [item.type]: e.target.value }))}
+                            />
+                            <span className="absolute right-2.5 text-xs font-extrabold text-slate-400 pointer-events-none">%</span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className={`p-3.5 rounded-2xl border flex items-center justify-between text-sm font-extrabold ${isTotalValid ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-200 text-amber-800'}`}>
+                  <span>Total Persentase Bobot Seluruh Tipe Soal Aktif:</span>
+                  <span className="text-base">{roundedTotalPct}% / 100%</span>
+                </div>
+
+                <div className="flex justify-end gap-3 pt-2">
+                  <button type="button" onClick={() => toggleModal('weight', false)} className="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold hover:bg-slate-200 transition">Batal</button>
+                  <button type="submit" disabled={saving || !isTotalValid} className="px-6 py-2.5 rounded-xl bg-indigo-600 text-white font-bold hover:bg-indigo-700 shadow-md transition disabled:opacity-50">
+                    {saving ? 'Menyimpan...' : 'Simpan Pengaturan Bobot'}
+                  </button>
+                </div>
+              </form>
+            );
+          })()}
+        </Modal>
+
+        {/* MODAL TAMBAH / EDIT SOAL */}
+        <Modal title={questionForm.id ? 'Edit Butir Soal' : 'Tambah Butir Soal'} isOpen={modals.question} onClose={() => toggleModal('question', false)} maxWidth="max-w-3xl">
           <form onSubmit={saveQuestion} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="sm:col-span-2">
                 <label className="block text-xs font-bold text-slate-700 mb-1">Tipe Soal</label>
                 <select
-                  className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none font-semibold"
+                  className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none font-bold text-slate-700"
                   value={questionForm.question_type}
-                  onChange={(e) => {
+                  onChange={e => {
                     const nextType = e.target.value as QuestionType;
                     setQuestionForm({
                       ...questionForm,
@@ -3033,196 +3472,141 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                     });
                   }}
                 >
-                  <option value="multiple_choice">Pilihan Ganda</option>
-                  <option value="complex_multiple_choice">Pilihan Ganda Kompleks</option>
-                  <option value="matching">Menjodohkan</option>
-                  <option value="short_answer">Jawaban Singkat</option>
-                  <option value="essay">Esai / Uraian</option>
+                  <option value="multiple_choice">Pilihan Ganda (1 Jawaban Benar)</option>
+                  <option value="complex_multiple_choice">Pilihan Ganda Kompleks (Banyak Jawaban Benar)</option>
+                  <option value="matching">Menjodohkan (Pasangan Kiri & Kanan)</option>
+                  <option value="short_answer">Jawaban Singkat (Isian Pendek Otomatis)</option>
+                  <option value="essay">Uraian / Esai (Koreksi Manual)</option>
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Bobot Soal</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Bobot Butir Soal (%)</label>
                 <input
                   type="number"
-                  min={0.1}
                   step="any"
+                  min={0.01}
+                  max={1000}
                   required
-                  className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none font-extrabold text-slate-800 focus:border-indigo-500"
+                  className="w-full p-3 bg-amber-50/60 border border-amber-200 rounded-xl outline-none font-extrabold text-slate-800 text-center focus:border-indigo-500"
                   value={questionForm.weight}
-                  onChange={(e) => setQuestionForm({ ...questionForm, weight: Number(e.target.value) })}
+                  onChange={e => setQuestionForm({ ...questionForm, weight: Number(e.target.value) })}
                 />
               </div>
             </div>
 
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                <label className="block text-xs font-bold text-slate-700">Pertanyaan / Teks Soal</label>
+                <label className="text-xs font-bold text-slate-700">Pertanyaan / Stimulus Soal</label>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => handleWrapTag('u')} title="Beri Garis Bawah pada teks yang diblok (rapi untuk teks Arab berharakat)" className="px-2.5 py-1 bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-700 rounded-lg text-xs font-extrabold border border-slate-200 transition"><span className="underline underline-offset-2 decoration-2">U</span> Garis Bawah</button>
-                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => handleWrapTag('sup')} title="Buat Bilangan Berpangkat pada soal atau pilihan jawaban" className="px-2.5 py-1 bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-700 rounded-lg text-xs font-extrabold border border-slate-200 transition">x<sup>n</sup> Pangkat</button>
-                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => handleWrapTag('sup', true)} title="Sisipkan Pangkat Pecahan" className="px-2.5 py-1 bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-700 rounded-lg text-xs font-extrabold border border-slate-200 transition">x<sup>a/b</sup> Pangkat Pecahan</button>
-                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => handleWrapTag('sub')} title="Buat Indeks Bawah / Subscript" className="px-2.5 py-1 bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-700 rounded-lg text-xs font-extrabold border border-slate-200 transition">x<sub>n</sub> Indeks</button>
-                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setShowMathPalette((p) => !p)} className={`px-2.5 py-1 rounded-lg text-xs font-extrabold border transition flex items-center gap-1 ${showMathPalette ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200'}`}>
-                    <SigmaIcon size={13} /> Simbol Matematika
+                  <button type="button" onClick={() => setShowMathPalette((p) => !p)} className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition flex items-center gap-1 ${showMathPalette ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'}`}>
+                    <SigmaIcon size={14} /> Simbol Matematika
                   </button>
-                  <label className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-extrabold transition flex items-center gap-1 cursor-pointer">
-                    <ImageIcon size={13} /> {isProcessingImage ? 'Memproses...' : 'Sisipkan Gambar'}
+                  <button type="button" onClick={() => handleWrapTag('sup')} title="Pangkat Atas (Superscript)" className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition">x<sup>2</sup> Pangkat</button>
+                  <button type="button" onClick={() => handleWrapTag('sup', true)} title="Pangkat Pecahan (contoh: 2^(1/2))" className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition">x<sup>a/b</sup> Pecahan</button>
+                  <button type="button" onClick={() => handleWrapTag('sub')} title="Indeks Bawah (Subscript)" className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition">x<sub>2</sub> Indeks</button>
+                  <button type="button" onClick={() => handleWrapTag('u')} title="Garis Bawah / Huruf Bergaris Bawah" className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition"><u>U</u> Garis Bawah</button>
+                  <label className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition flex items-center gap-1 cursor-pointer">
+                    <ImageIcon size={14} /> {isProcessingImage ? 'Memproses...' : 'Upload Gambar'}
                     <input type="file" accept="image/*" className="hidden" disabled={isProcessingImage} onChange={(e) => handleImageUpload(e, (url) => setQuestionForm((p) => ({ ...p, question_images: [...p.question_images, url] })), 800, 0.82)} />
                   </label>
-                  <button type="button" onClick={() => setShowImageUrlInput((p) => !p)} className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 rounded-lg text-[11px] font-bold transition">URL</button>
+                  <button type="button" onClick={() => setShowImageUrlInput((p) => !p)} className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition">+ URL Gambar</button>
                 </div>
               </div>
 
-              {showImageUrlInput && (
-                <div className="mb-2.5 p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center gap-2">
-                  <input type="url" className="flex-1 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs outline-none focus:border-indigo-500" placeholder="Tempel link URL gambar (https://...)" value={imageUrlDraft} onChange={(e) => setImageUrlDraft(e.target.value)} />
-                  <button type="button" onClick={() => { if (!imageUrlDraft.trim()) return; setQuestionForm((p) => ({ ...p, question_images: [...p.question_images, imageUrlDraft.trim()] })); setImageUrlDraft(''); setShowImageUrlInput(false); }} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition">Sisipkan</button>
-                </div>
-              )}
-
               {showMathPalette && (
                 <div className="mb-2.5 p-3 bg-indigo-50/70 border border-indigo-200 rounded-2xl space-y-2.5">
-                  <div className="flex flex-wrap gap-1 border-b border-indigo-100 pb-2">
-                    {MATH_SYMBOL_GROUPS.map((grp, gIdx) => (
-                      <button key={grp.label} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setActiveMathGroupIdx(gIdx)} className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${activeMathGroupIdx === gIdx ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-slate-600 hover:bg-indigo-100'}`}>{grp.label}</button>
-                    ))}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap gap-1">
+                      {MATH_SYMBOL_GROUPS.map((grp, gIdx) => (
+                        <button key={grp.label} type="button" onClick={() => setActiveMathGroupIdx(gIdx)} className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${activeMathGroupIdx === gIdx ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white text-slate-600 hover:bg-indigo-100'}`}>{grp.label}</button>
+                      ))}
+                    </div>
+                    <span className="text-[11px] text-indigo-700 font-semibold">Klik simbol untuk menyisipkan ke kolom aktif</span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {MATH_SYMBOL_GROUPS[activeMathGroupIdx]?.symbols.map((sym) => (
-                      <button key={sym} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => handleInsertSymbol(sym)} className="min-w-[34px] h-8 px-2 bg-white hover:bg-indigo-600 hover:text-white text-slate-800 border border-slate-200 rounded-lg font-bold text-sm shadow-2xs transition flex items-center justify-center">{sym}</button>
+                    {MATH_SYMBOL_GROUPS[activeMathGroupIdx].symbols.map((sym, sIdx) => (
+                      <button key={`${activeMathGroupIdx}_${sIdx}`} type="button" onClick={() => handleInsertSymbol(sym)} className="min-w-[34px] h-8 px-2 bg-white hover:bg-indigo-600 hover:text-white text-slate-800 border border-indigo-100 rounded-lg font-bold text-sm shadow-2xs transition flex items-center justify-center">{sym}</button>
                     ))}
                   </div>
-                  <p className="text-[11px] text-indigo-800/80 font-medium">Klik simbol di atas untuk menyisipkan ke teks soal maupun kolom pilihan jawaban yang sedang aktif. Gunakan tombol <strong>x<sup>a/b</sup> Pangkat Pecahan</strong> atau ketik <code>2^(1/2)</code> / <code>2&lt;sup&gt;1/2&lt;/sup&gt;</code>.</p>
                 </div>
               )}
 
-              <textarea ref={questionTextareaRef} data-field="question_text" onFocus={(e) => { lastFocusedFieldRef.current = e.currentTarget; }} required={!questionForm.question_images.length} rows={4} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500 focus:bg-white transition" value={questionForm.question_text} onChange={(e) => setQuestionForm({ ...questionForm, question_text: e.target.value })} placeholder="Tuliskan soal di sini " />
+              {showImageUrlInput && (
+                <div className="mb-2.5 p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex gap-2">
+                  <input type="url" placeholder="Tempel tautan gambar (https://...)" className="flex-1 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs outline-none focus:border-indigo-500" value={imageUrlDraft} onChange={(e) => setImageUrlDraft(e.target.value)} />
+                  <button type="button" onClick={() => { if (imageUrlDraft.trim()) { setQuestionForm((p) => ({ ...p, question_images: [...p.question_images, imageUrlDraft.trim()] })); setImageUrlDraft(''); setShowImageUrlInput(false); } }} className="px-3 py-1.5 bg-indigo-600 text-white text-xs font-bold rounded-lg hover:bg-indigo-700">Sisipkan</button>
+                </div>
+              )}
 
-              {/<(sup|sub|u)>|\^\(/.test(questionForm.question_text) && (
-                <div className="mt-2 p-3 bg-slate-50 border border-slate-200 rounded-xl">
-                  <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block mb-1">Pratinjau Tampilan Soal:</span>
-                  <div className="text-base font-medium text-slate-800 whitespace-pre-wrap leading-loose [&_u]:underline [&_u]:underline-offset-[6px] [&_u]:decoration-2" dangerouslySetInnerHTML={{ __html: formatMathHtml(questionForm.question_text) }} />
+              <textarea ref={questionTextareaRef} data-field="question_text" onFocus={(e) => { lastFocusedFieldRef.current = e.currentTarget; }} rows={4} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500 font-medium leading-relaxed" value={questionForm.question_text} onChange={e => setQuestionForm({ ...questionForm, question_text: e.target.value })} placeholder="Tuliskan isi pertanyaan di sini... (Bisa menyisipkan gambar, simbol matematika, pangkat <sup>2</sup>, atau garis bawah <u>huruf</u>)" />
+
+              {(questionForm.question_text.includes('<') || questionForm.question_text.includes('^(')) && (
+                <div className="mt-2 p-3 bg-white border border-slate-200 rounded-xl">
+                  <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block mb-1">Pratinjau Teks Soal:</span>
+                  <div className="text-sm font-medium text-slate-800 whitespace-pre-wrap leading-relaxed [&_sup]:text-xs [&_sub]:text-xs [&_u]:underline [&_u]:underline-offset-[5px] [&_u]:decoration-2" dangerouslySetInnerHTML={{ __html: formatMathHtml(questionForm.question_text) }} />
                 </div>
               )}
 
               {questionForm.question_images.length > 0 && (
-                <div className="mt-2.5 p-3 bg-emerald-50/50 border border-emerald-200 rounded-2xl space-y-2.5">
-                  <span className="text-xs font-extrabold text-emerald-800 flex items-center gap-1.5"><ImageIcon size={14} /> Gambar Terlampir di Dalam Soal ({questionForm.question_images.length})</span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {questionForm.question_images.map((imgSrc, imgIdx) => (
-                      <div key={imgIdx} className="relative group bg-white p-2 rounded-xl border border-slate-200 shadow-2xs">
-                        <img src={imgSrc} alt={`Lampiran Soal ${imgIdx + 1}`} className="w-full max-h-40 object-contain rounded-lg bg-slate-50" />
-                        <button type="button" onClick={() => setQuestionForm((p) => ({ ...p, question_images: p.question_images.filter((_, i) => i !== imgIdx) }))} className="mt-2 w-full py-1.5 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs rounded-lg flex items-center justify-center gap-1 transition"><Trash2 size={13} /> Hapus Gambar</button>
-                      </div>
-                    ))}
-                  </div>
+                <div className="mt-2.5 grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {questionForm.question_images.map((imgSrc, imgIdx) => (
+                    <div key={imgIdx} className="relative group border border-slate-200 rounded-xl overflow-hidden bg-slate-50 p-1.5">
+                      <img src={imgSrc} alt={`Lampiran ${imgIdx + 1}`} className="w-full h-28 object-contain rounded-lg bg-white" />
+                      <button type="button" onClick={() => setQuestionForm((p) => ({ ...p, question_images: p.question_images.filter((_, i) => i !== imgIdx) }))} className="absolute top-2 right-2 px-2 py-0.5 bg-red-600 text-white text-[10px] font-bold rounded-md shadow hover:bg-red-700">Hapus</button>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
 
-            {(questionForm.question_type === 'multiple_choice' || questionForm.question_type === 'complex_multiple_choice') && (() => {
-              const isComplex = questionForm.question_type === 'complex_multiple_choice';
-              return (
-                <div className="space-y-2.5">
-                  <label className="block text-xs font-bold text-slate-700">{isComplex ? 'Pilihan Jawaban & Centang Semua Jawaban Benar' : 'Pilihan Jawaban & Kunci Jawaban Benar'}</label>
-                  {['A', 'B', 'C', 'D', 'E'].map((label, idx) => {
-                    const optVal = questionForm.options[idx] || '';
-                    const optImg = questionForm.option_images[idx] || '';
-                    const fullOptionVal = buildOptionHtml(optVal, optImg);
-                    const isChecked = fullOptionVal !== '' && (isComplex ? questionForm.correctMultiple.includes(fullOptionVal) : questionForm.correct === fullOptionVal);
-                    const hasPreview = Boolean(optImg) || /<(sup|sub|u)>|\^\(/.test(optVal);
-                    return (
-                      <div key={label} className="space-y-1.5">
-                        <div className="flex items-center gap-2">
-                          <input
-                            type={isComplex ? 'checkbox' : 'radio'}
-                            name="correct_answer_radio"
-                            checked={isChecked}
-                            disabled={isComplex && !fullOptionVal}
-                            required={!isComplex && idx === 0}
-                            onChange={(e) => setQuestionForm((p) => isComplex
-                              ? { ...p, correctMultiple: e.target.checked ? [...p.correctMultiple, fullOptionVal] : p.correctMultiple.filter((c) => c !== fullOptionVal) }
-                              : { ...p, correct: fullOptionVal }
-                            )}
-                            className={`w-4 h-4 text-emerald-600 focus:ring-emerald-500 shrink-0 ${isComplex ? 'rounded' : ''}`}
-                          />
-                          <span className="font-bold text-xs text-slate-500 w-5">{label}.</span>
-                          <input
-                            required={idx < 4 && !optImg}
-                            data-field={`option_${idx}`}
-                            onFocus={(e) => { lastFocusedFieldRef.current = e.currentTarget; }}
-                            className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500"
-                            value={optVal}
-                            onChange={(e) => updateOptionField(idx, e.target.value, optImg)}
-                            placeholder={`Opsi ${label}`}
-                          />
-                          <label className="px-2.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0 transition">
-                            <ImageIcon size={14} /><span className="hidden sm:inline">Gambar</span>
-                            <input type="file" accept="image/*" className="hidden" disabled={isProcessingImage} onChange={(e) => handleImageUpload(e, (url) => updateOptionField(idx, optVal, url))} />
-                          </label>
-                        </div>
-                        {hasPreview && (
-                          <div className="ml-11 p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex flex-wrap items-center justify-between gap-2">
-                            <div className="space-y-1.5">
-                              {/<(sup|sub|u)>|\^\(/.test(optVal) && <div className="text-sm font-semibold text-slate-800 leading-relaxed [&_u]:underline [&_u]:underline-offset-[6px] [&_u]:decoration-2" dangerouslySetInnerHTML={{ __html: formatMathHtml(optVal) }} />}
-                              {optImg && <img src={optImg} alt={`Gambar Opsi ${label}`} className="max-h-24 rounded-lg border border-slate-200 bg-white p-1 object-contain" />}
-                            </div>
-                            {optImg && <button type="button" onClick={() => updateOptionField(idx, optVal, '')} className="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs rounded-lg flex items-center gap-1 transition"><Trash2 size={12} /> Hapus Gambar</button>}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                  <p className="text-[11px] text-slate-500">{isComplex ? 'Centang kotak di sebelah kiri pada semua opsi yang benar (bisa lebih dari satu).' : 'Klik lingkaran di sebelah kiri opsi untuk memilih kunci jawaban yang benar. Blok teks Arab lalu klik tombol U Garis Bawah untuk menggarisbawahi.'}</p>
+            {(questionForm.question_type === 'multiple_choice' || questionForm.question_type === 'complex_multiple_choice') && (
+              <div className="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <div className="flex flex-wrap justify-between items-center gap-2">
+                  <p className="text-xs font-bold text-slate-700">{questionForm.question_type === 'multiple_choice' ? 'Opsi Pilihan & Kunci Jawaban (Klik bulatan pada 1 jawaban benar)' : 'Opsi Pilihan & Kunci Jawaban (Centang semua jawaban benar)'}</p>
+                  <span className="text-[11px] text-slate-500 font-semibold">Mendukung teks, rumus & gambar</span>
                 </div>
-              );
-            })()}
+                {['A', 'B', 'C', 'D', 'E'].map((lbl, idx) => {
+                  const optText = questionForm.options[idx] || '';
+                  const optImg = questionForm.option_images[idx] || '';
+                  const combined = buildOptionHtml(optText, optImg);
+                  const isComplex = questionForm.question_type === 'complex_multiple_choice';
+                  const isChecked = isComplex ? Boolean(combined) && questionForm.correctMultiple.includes(combined) : Boolean(combined) && questionForm.correct === combined;
 
-            {questionForm.question_type === 'matching' && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-bold text-slate-700">Daftar Pasangan (Pernyataan Kiri & Jawaban Kanan)</label>
-                  <button type="button" onClick={() => setQuestionForm({ ...questionForm, pairs: [...questionForm.pairs, { left: '', leftImage: '', right: '', rightImage: '' }] })} className="text-xs font-bold text-indigo-600 hover:text-indigo-800">+ Tambah Baris</button>
-                </div>
-                {questionForm.pairs.map((pair, idx) => {
-                  const hasPrev = Boolean(pair.leftImage || pair.rightImage) || /<(sup|sub|u)>|\^\(/.test(pair.left + pair.right);
                   return (
-                    <div key={idx} className="p-3 bg-slate-50/70 border border-slate-200 rounded-2xl space-y-2">
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                        <span className="font-bold text-xs text-slate-500 w-5">{idx + 1}.</span>
-                        {(['left', 'right'] as const).map((side, sIdx) => (
-                          <React.Fragment key={side}>
-                            {sIdx === 1 && <span className="text-slate-400 font-bold hidden sm:inline">→</span>}
-                            <div className="flex-1 flex items-center gap-1.5">
-                              <input data-field={`pair_${side}_${idx}`} onFocus={(e) => { lastFocusedFieldRef.current = e.currentTarget; }} className="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" value={pair[side]} onChange={(e) => { const up = [...questionForm.pairs]; up[idx] = { ...up[idx], [side]: e.target.value }; setQuestionForm({ ...questionForm, pairs: up }); }} placeholder={`${side === 'left' ? 'Pernyataan Kiri' : 'Pasangan Jawaban'} ${idx + 1}`} />
-                              <label className="p-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl cursor-pointer shrink-0 transition">
-                                <ImageIcon size={14} />
-                                <input type="file" accept="image/*" className="hidden" disabled={isProcessingImage} onChange={(e) => handleImageUpload(e, (url) => { const up = [...questionForm.pairs]; up[idx] = { ...up[idx], [`${side}Image`]: url }; setQuestionForm({ ...questionForm, pairs: up }); })} />
-                              </label>
-                            </div>
-                          </React.Fragment>
-                        ))}
-                        {questionForm.pairs.length > 2 && <button type="button" onClick={() => setQuestionForm({ ...questionForm, pairs: questionForm.pairs.filter((_, i) => i !== idx) })} className="p-2 text-red-500 hover:bg-red-50 rounded-lg self-end sm:self-center"><Trash2 size={14} /></button>}
+                    <div key={lbl} className="p-2.5 bg-white border border-slate-200 rounded-xl space-y-2">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type={isComplex ? 'checkbox' : 'radio'}
+                          name="correct_opt"
+                          checked={isChecked}
+                          onChange={() => {
+                            if (!combined) return;
+                            if (isComplex) setQuestionForm((p) => ({ ...p, correctMultiple: p.correctMultiple.includes(combined) ? p.correctMultiple.filter((x) => x !== combined) : [...p.correctMultiple, combined] }));
+                            else setQuestionForm({ ...questionForm, correct: combined });
+                          }}
+                          className={`w-4 h-4 text-emerald-600 shrink-0 ${isComplex ? 'rounded' : ''}`}
+                        />
+                        <span className="font-bold text-slate-600 w-5 shrink-0">{lbl}.</span>
+                        <input
+                          data-field={`option_${idx}`}
+                          onFocus={(e) => { lastFocusedFieldRef.current = e.currentTarget; }}
+                          className="flex-1 p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:border-indigo-500 focus:bg-white"
+                          value={optText}
+                          onChange={(e) => updateOptionField(idx, e.target.value, optImg)}
+                          placeholder={`Pilihan ${lbl} (teks/rumus)`}
+                        />
+                        <label title="Lampirkan gambar pada opsi ini" className="px-2.5 py-2 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition flex items-center gap-1 cursor-pointer shrink-0">
+                          <ImageIcon size={14} /><span className="hidden sm:inline">{optImg ? 'Ganti' : 'Gambar'}</span>
+                          <input type="file" accept="image/*" className="hidden" disabled={isProcessingImage} onChange={(e) => handleImageUpload(e, (url) => updateOptionField(idx, optText, url))} />
+                        </label>
                       </div>
-                      {hasPrev && (
-                        <div className="ml-0 sm:ml-7 grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                          {(['left', 'right'] as const).map((side) => {
-                            const txt = pair[side];
-                            const img = pair[`${side}Image` as 'leftImage' | 'rightImage'];
-                            if (!img && !/<(sup|sub|u)>|\^\(/.test(txt)) return <div key={side} />;
-                            return (
-                              <div key={side} className="p-2 bg-white border border-slate-200 rounded-xl space-y-1.5">
-                                <span className="text-[10px] font-extrabold text-slate-400 uppercase block">{side === 'left' ? 'Pratinjau Kiri:' : 'Pratinjau Kanan:'}</span>
-                                {/<(sup|sub|u)>|\^\(/.test(txt) && <div className="text-xs font-semibold text-slate-800 [&_u]:underline [&_u]:underline-offset-[4px]" dangerouslySetInnerHTML={{ __html: formatMathHtml(txt) }} />}
-                                {img && (
-                                  <div className="flex items-center justify-between gap-2">
-                                    <img src={img} alt="Gambar Pasangan" className="max-h-20 rounded-lg border border-slate-100 object-contain" />
-                                    <button type="button" onClick={() => { const up = [...questionForm.pairs]; up[idx] = { ...up[idx], [`${side}Image`]: '' }; setQuestionForm({ ...questionForm, pairs: up }); }} className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-[11px] rounded-lg">Hapus</button>
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })}
+                      {(optText.includes('<') || optText.includes('^(')) && (
+                        <div className="pl-11 pr-2 text-xs font-semibold text-slate-700 [&_sup]:text-[10px] [&_sub]:text-[10px] [&_u]:underline [&_u]:underline-offset-[4px]" dangerouslySetInnerHTML={{ __html: formatMathHtml(optText) }} />
+                      )}
+                      {optImg && (
+                        <div className="pl-11 flex items-center gap-3">
+                          <img src={optImg} alt={`Gambar Pilihan ${lbl}`} className="h-20 max-w-[180px] object-contain rounded-lg border border-slate-200 bg-slate-50 p-1" />
+                          <button type="button" onClick={() => updateOptionField(idx, optText, '')} className="px-2.5 py-1 bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 rounded-lg text-[11px] font-bold">Hapus Gambar</button>
                         </div>
                       )}
                     </div>
@@ -3231,109 +3615,156 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
               </div>
             )}
 
+            {questionForm.question_type === 'matching' && (
+              <div className="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <div className="flex flex-wrap justify-between items-center gap-2">
+                  <p className="text-xs font-bold text-slate-700">Daftar Pasangan Menjodohkan (Mendukung Teks, Rumus & Gambar)</p>
+                  <button type="button" onClick={() => setQuestionForm({ ...questionForm, pairs: [...questionForm.pairs, { left: '', leftImage: '', right: '', rightImage: '' }] })} className="text-xs px-3 py-1 bg-indigo-100 text-indigo-700 font-bold rounded-lg hover:bg-indigo-200">+ Tambah Baris</button>
+                </div>
+                {questionForm.pairs.map((pair, idx) => (
+                  <div key={idx} className="p-3 bg-white border border-slate-200 rounded-xl space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-extrabold text-indigo-600">Pasangan #{idx + 1}</span>
+                      {questionForm.pairs.length > 2 && <button type="button" onClick={() => setQuestionForm({ ...questionForm, pairs: questionForm.pairs.filter((_, i) => i !== idx) })} className="text-xs text-red-500 hover:bg-red-50 px-2 py-0.5 rounded-md font-bold flex items-center gap-1"><Trash2 size={13} /> Hapus Baris</button>}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {(['left', 'right'] as const).map((side) => {
+                        const imgKey = side === 'left' ? 'leftImage' : 'rightImage';
+                        const imgVal = pair[imgKey];
+                        return (
+                          <div key={side} className="space-y-1.5 bg-slate-50/70 p-2.5 rounded-lg border border-slate-200/80">
+                            <span className="text-[11px] font-bold text-slate-500 block">{side === 'left' ? 'Pernyataan Kiri' : 'Pasangan Kanan'}</span>
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                data-field={`pair_${side}_${idx}`}
+                                onFocus={(e) => { lastFocusedFieldRef.current = e.currentTarget; }}
+                                className="flex-1 p-2 bg-white border border-slate-200 rounded-lg text-sm outline-none focus:border-indigo-500"
+                                value={pair[side]}
+                                onChange={(e) => { const u = [...questionForm.pairs]; u[idx] = { ...u[idx], [side]: e.target.value }; setQuestionForm({ ...questionForm, pairs: u }); }}
+                                placeholder={side === 'left' ? `Pernyataan ${idx + 1}` : `Pasangan ${idx + 1}`}
+                              />
+                              <label className="px-2 py-2 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer shrink-0">
+                                <ImageIcon size={14} />
+                                <input type="file" accept="image/*" className="hidden" disabled={isProcessingImage} onChange={(e) => handleImageUpload(e, (url) => { const u = [...questionForm.pairs]; u[idx] = { ...u[idx], [imgKey]: url }; setQuestionForm((p) => ({ ...p, pairs: u })); })} />
+                              </label>
+                            </div>
+                            {imgVal && (
+                              <div className="flex items-center gap-2 pt-1">
+                                <img src={imgVal} alt="" className="h-16 max-w-[140px] object-contain rounded border border-slate-200 bg-white p-0.5" />
+                                <button type="button" onClick={() => { const u = [...questionForm.pairs]; u[idx] = { ...u[idx], [imgKey]: '' }; setQuestionForm({ ...questionForm, pairs: u }); }} className="text-[10px] font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded">Hapus</button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {questionForm.question_type === 'short_answer' && (
-              <div className="space-y-2">
-                <label className="block text-xs font-bold text-slate-700">Kunci Jawaban Singkat</label>
-                <div className="flex items-center gap-2">
-                  <input required={!questionForm.shortAnswerImage} data-field="shortAnswer" onFocus={(e) => { lastFocusedFieldRef.current = e.currentTarget; }} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" value={questionForm.shortAnswer} onChange={(e) => setQuestionForm({ ...questionForm, shortAnswer: e.target.value })} placeholder="Tuliskan jawaban singkat yang benar..." />
-                  <label className="px-3 py-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0 transition">
-                    <ImageIcon size={15} /><span>Gambar</span>
-                    <input type="file" accept="image/*" className="hidden" disabled={isProcessingImage} onChange={(e) => handleImageUpload(e, (url) => setQuestionForm({ ...questionForm, shortAnswerImage: url }))} />
+              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2.5">
+                <div className="flex flex-wrap justify-between items-center gap-2">
+                  <label className="block text-xs font-bold text-slate-700">Kunci Jawaban Singkat (Penilaian otomatis tanpa membedakan huruf besar/kecil)</label>
+                  <label className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition flex items-center gap-1 cursor-pointer">
+                    <ImageIcon size={14} /> {questionForm.shortAnswerImage ? 'Ganti Gambar' : '+ Gambar'}
+                    <input type="file" accept="image/*" className="hidden" disabled={isProcessingImage} onChange={(e) => handleImageUpload(e, (url) => setQuestionForm((p) => ({ ...p, shortAnswerImage: url })))} />
                   </label>
                 </div>
-                {(questionForm.shortAnswerImage || /<(sup|sub|u)>|\^\(/.test(questionForm.shortAnswer)) && (
-                  <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-2">
-                    <div className="space-y-1.5">
-                      {/<(sup|sub|u)>|\^\(/.test(questionForm.shortAnswer) && <div className="text-sm font-semibold text-slate-800 [&_u]:underline [&_u]:underline-offset-[6px] [&_u]:decoration-2" dangerouslySetInnerHTML={{ __html: formatMathHtml(questionForm.shortAnswer) }} />}
-                      {questionForm.shortAnswerImage && <img src={questionForm.shortAnswerImage} alt="Gambar Kunci Jawaban" className="max-h-24 rounded-lg border border-slate-200 bg-white p-1 object-contain" />}
-                    </div>
-                    {questionForm.shortAnswerImage && <button type="button" onClick={() => setQuestionForm({ ...questionForm, shortAnswerImage: '' })} className="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs rounded-lg flex items-center gap-1"><Trash2 size={12} /> Hapus Gambar</button>}
+                <input data-field="shortAnswer" onFocus={(e) => { lastFocusedFieldRef.current = e.currentTarget; }} className="w-full p-2.5 bg-white border border-slate-200 rounded-lg text-sm outline-none focus:border-indigo-500 font-semibold" value={questionForm.shortAnswer} onChange={(e) => setQuestionForm({ ...questionForm, shortAnswer: e.target.value })} placeholder="Contoh: Soekarno atau 2^(1/2)" />
+                {(questionForm.shortAnswer.includes('<') || questionForm.shortAnswer.includes('^(')) && (
+                  <div className="p-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-700 [&_u]:underline [&_u]:underline-offset-[4px]" dangerouslySetInnerHTML={{ __html: formatMathHtml(questionForm.shortAnswer) }} />
+                )}
+                {questionForm.shortAnswerImage && (
+                  <div className="flex items-center gap-3 pt-1">
+                    <img src={questionForm.shortAnswerImage} alt="Gambar Kunci" className="h-20 max-w-[180px] object-contain rounded-lg border border-slate-200 bg-white p-1" />
+                    <button type="button" onClick={() => setQuestionForm({ ...questionForm, shortAnswerImage: '' })} className="px-2.5 py-1 bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 rounded-lg text-[11px] font-bold">Hapus Gambar</button>
                   </div>
                 )}
               </div>
             )}
 
-            <button type="submit" disabled={saving || isProcessingImage} className="w-full py-3 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 mt-4 disabled:opacity-60">{saving ? 'Menyimpan...' : 'Simpan Soal'}</button>
+            <button type="submit" disabled={saving || isProcessingImage} className="w-full py-3 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 mt-2 disabled:opacity-60">{saving ? 'Menyimpan...' : 'Simpan Soal'}</button>
           </form>
         </Modal>
 
-        {/* MODAL KOREKSI NILAI ESAI & OBJEKTIF */}
-        <Modal title={gradingSession ? `Koreksi Jawaban - ${gradingSession.name} (${gradingSession.nis})` : 'Koreksi Jawaban'} isOpen={!!gradingSession} onClose={() => setGradingSession(null)} maxWidth="max-w-3xl">
+        {/* MODAL KOREKSI JAWABAN & INPUT NILAI ESAI */}
+        <Modal title={gradingSession ? `Koreksi Jawaban - ${gradingSession.name} (${gradingSession.className})` : 'Koreksi Jawaban'} isOpen={!!gradingSession} onClose={() => setGradingSession(null)} maxWidth="max-w-3xl">
           {gradingSession && (() => {
-            const { exam, pgQuestions, essayQuestions, pgCorrectCount, pgScore } = getSessionGradingDetail(gradingSession);
-            let totalW = 0, earnedW = 0;
-            pgQuestions.forEach((q: QuestionItem) => { const w = getQuestionWeightValue(q); totalW += w; earnedW += evaluateObjectiveQuestion(q, gradingSession.answers?.[q.id]) * w; });
-            essayQuestions.forEach((q: QuestionItem) => { const w = getQuestionWeightValue(q); totalW += w; earnedW += (Math.min(100, Math.max(0, Number(essayScoreInputs[q.id] || 0))) / 100) * w; });
-            const previewFinalScore = totalW > 0 ? Math.round((earnedW / totalW) * 100) : Number(gradingSession.score || 0);
-
+            const detail = getSessionGradingDetail(gradingSession);
             return (
-              <form onSubmit={saveGradingScores} className="space-y-6">
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap justify-between items-center gap-3">
-                  <div>
-                    <p className="text-xs font-bold text-slate-500 uppercase">{exam?.title || 'Paket Ujian'} • Kelas {gradingSession.className}</p>
-                    <p className="text-sm font-semibold text-slate-700 mt-1">
-                      {pgQuestions.length ? <>Skor Soal Otomatis: <strong className="text-slate-900">{pgScore}</strong> ({pgCorrectCount}/{pgQuestions.length} poin)</> : 'Paket ujian ini tidak memiliki soal objektif.'}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <span className="block text-[11px] font-bold text-slate-500 uppercase">Pratinjau Nilai Akhir</span>
-                    <span className="text-2xl font-extrabold text-indigo-600">{previewFinalScore}</span>
-                  </div>
+              <form onSubmit={saveGradingScores} className="space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200 text-sm">
+                  <div><span className="text-slate-500 text-xs block">Skor Soal Objektif (Otomatis)</span><strong className="text-slate-800 text-lg">{detail.pgQuestions.length ? `${detail.pgScore} (${detail.pgCorrectCount}/${detail.pgQuestions.length})` : 'Tidak ada'}</strong></div>
+                  <div><span className="text-slate-500 text-xs block">Progress Input Esai</span><strong className="text-indigo-700 text-lg">{detail.essayQuestions.length ? `${Object.keys(essayScoreInputs).filter((k) => essayScoreInputs[k]?.trim() !== '').length}/${detail.essayQuestions.length} Soal` : 'Tidak ada Esai'}</strong></div>
+                  <div><span className="text-slate-500 text-xs block">Status Saat Ini</span>{detail.isFullyGraded ? <span className="inline-block mt-0.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-700">100% Terinput</span> : <span className="inline-block mt-0.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800">Menunggu Input Esai</span>}</div>
                 </div>
 
-                {!essayQuestions.length ? (
-                  <div className="p-6 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-2">
-                    <p className="font-extrabold text-emerald-800">Tidak Ada Soal Uraian / Esai pada Ujian Ini</p>
-                    <p className="text-xs text-emerald-700 font-medium">Seluruh soal pada ujian ini dikoreksi otomatis oleh sistem dan berstatus <strong>100% Terinput</strong>.</p>
-                  </div>
-                ) : (
+                {detail.essayQuestions.length > 0 && (
                   <div className="space-y-4">
-                    <h4 className="font-extrabold text-slate-800 text-sm uppercase tracking-wider">Daftar Jawaban Soal Uraian / Esai ({essayQuestions.length} Soal)</h4>
-                    {essayQuestions.map((eq: QuestionItem, idx: number) => {
-                      const studentAnswer = gradingSession.answers?.[eq.id];
-                      const currentInput = essayScoreInputs[eq.id] ?? '';
-                      return (
-                        <div key={eq.id} className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3 shadow-2xs">
-                          <div className="flex flex-wrap justify-between items-start gap-2 border-b border-slate-100 pb-2">
-                            <span className="text-xs font-extrabold bg-indigo-100 text-indigo-700 px-2.5 py-1 rounded-lg">Soal Esai No. {idx + 1} (Bobot: {getQuestionWeightValue(eq)})</span>
-                            <div className="flex items-center gap-2">
-                              <label className="text-xs font-bold text-slate-600">Nilai (0 - 100):</label>
-                              <input type="number" min={0} max={100} step="any" placeholder="0-100" className="w-24 px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl font-extrabold text-center text-slate-800 focus:border-indigo-500 focus:bg-white outline-none" value={currentInput} onChange={(e) => setEssayScoreInputs((prev) => ({ ...prev, [eq.id]: e.target.value }))} />
-                            </div>
-                          </div>
-                          <div>
-                            <p className="text-[11px] font-bold text-slate-400 uppercase mb-1">Pertanyaan:</p>
-                            <div className="text-sm font-medium text-slate-700 whitespace-pre-wrap leading-loose [&_u]:underline [&_u]:underline-offset-[6px] [&_u]:decoration-2" dangerouslySetInnerHTML={{ __html: formatMathHtml(eq.question_text) }} />
-                          </div>
-                          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-                            <p className="text-[11px] font-bold text-indigo-600 uppercase mb-1">Jawaban Siswa:</p>
-                            {studentAnswer && String(studentAnswer).trim() ? <p className="text-sm text-slate-800 whitespace-pre-wrap leading-relaxed font-medium">{String(studentAnswer)}</p> : <p className="text-xs italic text-slate-400">(Siswa tidak mengisi jawaban untuk soal ini)</p>}
+                    <h4 className="font-extrabold text-slate-800 text-base border-b border-slate-100 pb-2">Daftar Jawaban Soal Uraian / Esai (Input Nilai 0 - 100)</h4>
+                    {detail.essayQuestions.map((eq: QuestionItem, idx: number) => (
+                      <div key={eq.id} className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3 shadow-2xs">
+                        <div className="flex justify-between items-start gap-3">
+                          <span className="text-xs font-extrabold bg-indigo-100 text-indigo-700 px-2.5 py-1 rounded-lg">Esai #{idx + 1} (Bobot: {getQuestionWeightValue(eq)}%)</span>
+                          <div className="flex items-center gap-2">
+                            <label className="text-xs font-bold text-slate-600">Nilai (0-100):</label>
+                            <input type="number" min={0} max={100} step="any" placeholder="0-100" className="w-24 px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl font-extrabold text-center text-slate-800 focus:border-emerald-500 outline-none" value={essayScoreInputs[eq.id] ?? ''} onChange={(e) => setEssayScoreInputs((prev) => ({ ...prev, [eq.id]: e.target.value }))} />
                           </div>
                         </div>
-                      );
-                    })}
+                        <div className="text-sm font-semibold text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-100 [&_img]:max-w-xs [&_img]:rounded-lg [&_img]:mt-2 [&_u]:underline [&_u]:underline-offset-[4px]" dangerouslySetInnerHTML={{ __html: formatMathHtml(eq.question_text) }} />
+                        <div>
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Jawaban Siswa:</span>
+                          <div className="p-3.5 rounded-xl bg-emerald-50/40 border border-emerald-200/70 text-slate-800 text-sm whitespace-pre-wrap font-medium">{gradingSession.answers?.[eq.id] || <span className="italic text-slate-400">(Siswa tidak mengisi jawaban)</span>}</div>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 )}
 
+                {detail.pgQuestions.length > 0 && (
+                  <details className="bg-slate-50 rounded-2xl border border-slate-200 p-4">
+                    <summary className="font-bold text-sm text-slate-700 cursor-pointer select-none">Lihat Rincian Jawaban Soal Objektif ({detail.pgQuestions.length} Soal)</summary>
+                    <div className="mt-3 space-y-2.5 max-h-60 overflow-y-auto pr-1">
+                      {detail.pgQuestions.map((pq: QuestionItem, idx: number) => {
+                        const studentAns = gradingSession.answers?.[pq.id];
+                        const isCorrect = evaluateObjectiveQuestion(pq, studentAns) === 1;
+                        return (
+                          <div key={pq.id} className="p-3 bg-white rounded-xl border border-slate-200 text-xs flex flex-col gap-1">
+                            <div className="flex justify-between font-bold">
+                              <span>#{idx + 1} ({getQuestionTypeLabel(pq.question_type)} • Bobot {getQuestionWeightValue(pq)}%)</span>
+                              <span className={isCorrect ? 'text-emerald-600' : 'text-red-500'}>{isCorrect ? 'Benar' : 'Salah / Parsial'}</span>
+                            </div>
+                            <div className="text-slate-600 line-clamp-2 [&_img]:hidden [&_u]:underline [&_u]:underline-offset-[4px]" dangerouslySetInnerHTML={{ __html: formatMathHtml(pq.question_text) }} />
+                            <div className="text-slate-500">Jawaban Siswa: <strong className="text-slate-800">{typeof studentAns === 'object' ? JSON.stringify(studentAns) : stripHtmlForPlainText(String(studentAns || '-'))}</strong></div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </details>
+                )}
+
                 <div className="flex justify-end gap-3 pt-2 border-t border-slate-100">
-                  <button type="button" onClick={() => setGradingSession(null)} className="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold hover:bg-slate-200 transition">Tutup</button>
-                  {essayQuestions.length > 0 && <button type="submit" disabled={saving} className="px-6 py-2.5 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-700 shadow-md transition disabled:opacity-60">{saving ? 'Menyimpan...' : 'Simpan Hasil Koreksi'}</button>}
+                  <button type="button" onClick={() => setGradingSession(null)} className="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold hover:bg-slate-200 transition">Batal</button>
+                  <button type="submit" disabled={saving} className="px-6 py-2.5 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-700 shadow-md transition disabled:opacity-60">{saving ? 'Menyimpan...' : 'Simpan & Konfirmasi Nilai'}</button>
                 </div>
               </form>
             );
           })()}
         </Modal>
 
-        <Modal title="Informasi" isOpen={!!adminAlert} onClose={() => setAdminAlert(null)}>
+        {/* MODAL NOTIFIKASI & KONFIRMASI ADMIN */}
+        <Modal title="Informasi" isOpen={!!adminAlert} onClose={() => setAdminAlert(null)} maxWidth="max-w-md">
           <p className="mb-6 text-slate-700 font-medium leading-relaxed">{adminAlert}</p>
           <div className="flex justify-end"><button onClick={() => setAdminAlert(null)} className="px-6 py-2.5 rounded-xl bg-indigo-600 text-white font-bold hover:bg-indigo-700 transition">Tutup</button></div>
         </Modal>
 
-        <Modal title="Konfirmasi" isOpen={!!adminConfirm} onClose={() => setAdminConfirm(null)}>
+        <Modal title="Konfirmasi" isOpen={!!adminConfirm} onClose={() => setAdminConfirm(null)} maxWidth="max-w-md">
           <p className="mb-6 text-slate-700 font-medium leading-relaxed">{adminConfirm?.message}</p>
           <div className="flex gap-3 justify-end">
             <button onClick={() => setAdminConfirm(null)} className="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold hover:bg-slate-200 transition">Batal</button>
-            <button onClick={async () => { const fn = adminConfirm?.action; setAdminConfirm(null); if (fn) await fn(); }} className="px-5 py-2.5 rounded-xl bg-red-600 text-white font-bold hover:bg-red-700 shadow-md transition">Ya, Lanjutkan</button>
+            <button onClick={async () => { const act = adminConfirm?.action; setAdminConfirm(null); if (act) await act(); }} className="px-5 py-2.5 rounded-xl bg-red-600 text-white font-bold hover:bg-red-700 shadow-md transition">Ya, Lanjutkan</button>
           </div>
         </Modal>
       </main>
