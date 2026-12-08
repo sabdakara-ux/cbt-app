@@ -1048,21 +1048,56 @@ function ExamView({ session, exams = [], demoQuestions = [], onFinish }: any) {
   const submitExam = useCallback(async (silent = false) => {
     setIsLocked(true);
     setSyncStatus('Menyimpan...');
-    localStorage.removeItem(`cbt_ans_${session.sessionId}`);
     const finalAnswers = answersRef.current;
 
     let score = 0;
     if (supabase) {
-      const { data: qWithKeys } = await supabase.from('questions').select('id, question_type, answer_key, weight').eq('subject_id', session.subjectId);
-      if (qWithKeys) {
-        const objQs = qWithKeys.filter((q: any) => q.question_type !== 'essay');
-        if (objQs.length > 0) {
-          score = computeTotalSessionScore(objQs, finalAnswers);
+      let submitted = false;
+      let lastErrorMsg = '';
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          const { data: qWithKeys } = await supabase
+            .from('questions')
+            .select('id, question_type, answer_key, weight')
+            .eq('subject_id', session.subjectId);
+          if (qWithKeys) {
+            const objQs = qWithKeys.filter((q: any) => q.question_type !== 'essay');
+            if (objQs.length > 0) {
+              score = computeTotalSessionScore(objQs, finalAnswers);
+            }
+          }
+          const { error: updateErr } = await supabase
+            .from('exam_sessions')
+            .update({ answers: finalAnswers, status: silent ? 'locked' : 'completed', score })
+            .eq('id', session.sessionId);
+          if (!updateErr) {
+            submitted = true;
+            break;
+          }
+          lastErrorMsg = updateErr.message;
+        } catch (err: any) {
+          lastErrorMsg = err?.message || 'Koneksi terputus';
+        }
+        if (attempt < 3) {
+          await new Promise((res) => setTimeout(res, 1500 * attempt));
         }
       }
-      await supabase.from('exam_sessions').update({ answers: finalAnswers, status: silent ? 'locked' : 'completed', score }).eq('id', session.sessionId);
+
+      if (!submitted) {
+        setSyncStatus('Offline');
+        setIsLocked(false);
+        setAlertModal({
+          title: 'Gagal Mengirim Jawaban ke Server',
+          message: `Koneksi internet terputus saat mengirim hasil akhir (${lastErrorMsg}). Jawaban Anda masih aman tersimpan di perangkat ini. Periksa jaringan internet lalu klik "Selesai Ujian" kembali.`
+        });
+        return;
+      }
+
+      localStorage.removeItem(`cbt_ans_${session.sessionId}`);
       hasUnsavedChangesRef.current = false;
+      setSyncStatus('Tersimpan');
     } else {
+      localStorage.removeItem(`cbt_ans_${session.sessionId}`);
       const objQs = demoQuestions.filter((q: any) => q.subjectId === session.subjectId && q.question_type !== 'essay');
       if (objQs.length > 0) score = computeTotalSessionScore(objQs, finalAnswers);
     }
@@ -1392,7 +1427,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
   // Sorting states untuk menu Jadwal & Ujian serta Live Monitoring
   const [examSortBy, setExamSortBy] = useState<'status' | 'active_today' | 'upcoming' | 'completed'>('status');
   const [monitoringSortBy, setMonitoringSortBy] = useState<'default' | 'date_asc' | 'date_desc' | 'time_asc' | 'time_desc' | 'class_asc' | 'class_desc'>('default');
-  const [monitoringStatusFilter, setMonitoringStatusFilter] = useState<'active' | 'all' | 'completed'>('active');
+  const [monitoringStatusFilter, setMonitoringStatusFilter] = useState<'active' | 'all' | 'completed'>('all');
 
   useEffect(() => {
     if (currentUser?.role === 'teacher' && ['teachers', 'classes', 'students'].includes(activeTab)) { setActiveTab('monitoring'); return; }
@@ -2845,15 +2880,6 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
             if (monitoringStatusFilter === 'active') {
               // Sembunyikan siswa yang sudah menyelesaikan ujian
               if (s.status === 'completed') return false;
-
-              // Sembunyikan jika jadwal ujian mapel tersebut sudah lewat waktu selesainya
-              const ex = exams.find((e: any) => e.id === s.examId);
-              if (ex?.date) {
-                const endStr = ex.end_time?.substring(0, 5) || '23:59';
-                if (curDate > ex.date || (curDate === ex.date && curTime > endStr)) {
-                  return false;
-                }
-              }
             }
 
             return true;
@@ -2949,25 +2975,82 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                               {s.status === 'in_progress' ? '-' : s.score}
                             </td>
                             <td className="px-6 py-4 text-center">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setAdminConfirm({
-                                    message: `Reset sesi login untuk ${s.name} (${s.nis})? Data pengerjaan saat ini akan dihapus sehingga siswa dapat login kembali dari awal.`,
-                                    action: async () => {
-                                      if (supabase) {
-                                        const { error } = await supabase.from('exam_sessions').delete().eq('id', s.id);
-                                        if (error) { setAdminAlert(`Gagal mereset sesi: ${error.message}`); return; }
+                              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                                {s.status !== 'completed' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setAdminConfirm({
+                                        message: `Hitung nilai dari jawaban terakhir yang tersimpan di server dan selesaikan paksa sesi ujian untuk ${s.name} (${s.nis})?`,
+                                        action: async () => {
+                                          const exObj = exams.find((e: ExamItem) => e.id === s.examId);
+                                          let latestAnswers = s.answers || {};
+                                          let subjectId = exObj?.subjectId;
+
+                                          if (supabase) {
+                                            const { data: freshSess, error: fetchErr } = await supabase
+                                              .from('exam_sessions')
+                                              .select('answers, exam_id')
+                                              .eq('id', s.id)
+                                              .maybeSingle();
+                                            if (fetchErr) {
+                                              setAdminAlert(`Gagal mengambil data sesi terbaru: ${fetchErr.message}`);
+                                              return;
+                                            }
+                                            if (freshSess?.answers) latestAnswers = freshSess.answers;
+                                          }
+
+                                          const subjectQs = questions.filter((q: QuestionItem) => q.subjectId === subjectId);
+                                          const objQs = subjectQs.filter((q: QuestionItem) => q.question_type !== 'essay');
+                                          const computedScore = objQs.length > 0 ? computeTotalSessionScore(objQs, latestAnswers) : 0;
+
+                                          if (supabase) {
+                                            const { error: updErr } = await supabase
+                                              .from('exam_sessions')
+                                              .update({ status: 'completed', score: computedScore, answers: latestAnswers })
+                                              .eq('id', s.id);
+                                            if (updErr) {
+                                              setAdminAlert(`Gagal menyelesaikan paksa sesi: ${updErr.message}`);
+                                              return;
+                                            }
+                                          }
+
+                                          setExamSessions((prev: ExamSessionItem[]) =>
+                                            prev.map((item) =>
+                                              item.id === s.id
+                                                ? { ...item, status: 'completed', score: computedScore, answers: latestAnswers }
+                                                : item
+                                            )
+                                          );
+                                          setAdminAlert(`Sesi ${s.name} berhasil diselesaikan paksa. Skor objektif terhitung: ${computedScore}.`);
+                                        }
+                                      });
+                                    }}
+                                    className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold transition"
+                                  >
+                                    Hitung & Selesaikan Paksa
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setAdminConfirm({
+                                      message: `Reset sesi login untuk ${s.name} (${s.nis})? Data pengerjaan saat ini akan dihapus sehingga siswa dapat login kembali dari awal.`,
+                                      action: async () => {
+                                        if (supabase) {
+                                          const { error } = await supabase.from('exam_sessions').delete().eq('id', s.id);
+                                          if (error) { setAdminAlert(`Gagal mereset sesi: ${error.message}`); return; }
+                                        }
+                                        setExamSessions((prev: ExamSessionItem[]) => prev.filter((item) => item.id !== s.id));
+                                        setAdminAlert(`Sesi ujian ${s.name} berhasil direset.`);
                                       }
-                                      setExamSessions((prev: ExamSessionItem[]) => prev.filter((item) => item.id !== s.id));
-                                      setAdminAlert(`Sesi ujian ${s.name} berhasil direset.`);
-                                    }
-                                  });
-                                }}
-                                className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl text-xs font-bold transition"
-                              >
-                                Reset Login
-                              </button>
+                                    });
+                                  }}
+                                  className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl text-xs font-bold transition"
+                                >
+                                  Reset Login
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         );
