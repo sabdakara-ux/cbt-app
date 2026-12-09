@@ -2937,6 +2937,7 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                         <th className="px-6 py-4 font-bold">Nama Siswa</th>
                         <th className="px-6 py-4 font-bold">Kelas</th>
                         <th className="px-6 py-4 font-bold">Paket Ujian</th>
+                        <th className="px-6 py-4 font-bold text-center">Progres</th>
                         <th className="px-6 py-4 font-bold text-center">Status</th>
                         <th className="px-6 py-4 font-bold text-center">Pelanggaran</th>
                         <th className="px-6 py-4 font-bold text-center">Nilai</th>
@@ -2945,10 +2946,14 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {!sortedMonitoringSessions.length ? (
-                        <tr><td colSpan={8} className="px-6 py-10 text-center text-slate-500 font-medium">Tidak ada data aktivitas peserta ujian untuk filter ini.</td></tr>
+                        <tr><td colSpan={9} className="px-6 py-10 text-center text-slate-500 font-medium">Tidak ada data aktivitas peserta ujian untuk filter ini.</td></tr>
                       ) : sortedMonitoringSessions.map((s: ExamSessionItem) => {
                         const ex = exams.find((e: ExamItem) => e.id === s.examId);
                         const sub = subjects.find((sb: SubjectItem) => sb.id === ex?.subjectId);
+                        const examQs = questions.filter((q: QuestionItem) => q.subjectId === ex?.subjectId);
+                        const totalQs = examQs.length;
+                        const answeredQs = examQs.filter((q: QuestionItem) => isQuestionAnswered(q, s.answers?.[q.id])).length;
+                        const progressPct = totalQs > 0 ? Math.min(100, Math.round((answeredQs / totalQs) * 100)) : 0;
                         const badge =
                           s.status === 'completed'
                             ? { label: 'Selesai', cls: 'bg-emerald-100 text-emerald-700' }
@@ -2964,6 +2969,20 @@ function AdminDashboard({ currentUser, teachers, setTeachers, classes, setClasse
                             <td className="px-6 py-4">
                               <p className="font-bold text-slate-800 text-xs">{ex?.title || 'Paket Ujian'}</p>
                               <p className="text-[11px] text-slate-500">{sub?.name || '-'}</p>
+                            </td>
+                            <td className="px-6 py-4">
+                              <div className="min-w-[115px] max-w-[140px] mx-auto">
+                                <div className="flex items-center justify-between text-[11px] font-bold mb-1">
+                                  <span className="text-slate-700">{answeredQs}/{totalQs} Soal</span>
+                                  <span className={s.status === 'completed' || progressPct === 100 ? 'text-emerald-600' : 'text-indigo-600'}>{progressPct}%</span>
+                                </div>
+                                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200/70">
+                                  <div
+                                    className={`h-full rounded-full transition-all duration-300 ${s.status === 'completed' || progressPct === 100 ? 'bg-emerald-500' : 'bg-indigo-600'}`}
+                                    style={{ width: `${progressPct}%` }}
+                                  />
+                                </div>
+                              </div>
                             </td>
                             <td className="px-6 py-4 text-center">
                               <span className={`px-3 py-1 rounded-full text-xs font-extrabold ${badge.cls}`}>{badge.label}</span>
